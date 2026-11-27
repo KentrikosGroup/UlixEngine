@@ -4,20 +4,24 @@
 #include <ulix/appinfo.hpp>
 #include <ulix/renderinfo.hpp>
 #include <ulix/wininfo.hpp>
-#include <ulix/__inside_impl/vulkan_classes.hpp>
-#include <ulix/__inside_impl/vulkan_shader_data_classes.hpp>
-#include <ulix/__inside_impl/atlas_texture_merger.hpp>
 #include <ulix/scene.hpp>
 #include <ulix/cursor.hpp>
 #include <ulix/path.hpp>
 #include <ulix/types.hpp>
+#include <ulix/__inside_impl/log_utils.hpp>
+#include <ulix/__inside_impl/vulkan_classes.hpp>
+#include <ulix/__inside_impl/vulkan_shader_data_classes.hpp>
+#include <ulix/__inside_impl/atlas_texture_merger.hpp>
+#include <ulix/__inside_impl/texture_image_manager.hpp>
+
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <wrl/client.h>
+#undef GetObject
 
 namespace ulx {
     template<typename t_dxobj> using dxptr = Microsoft::WRL::ComPtr<t_dxobj>;
-    
+
     class context {
         // texture caches
         private:
@@ -25,13 +29,18 @@ namespace ulx {
             hashmap<element::texture::vector, ats::idx> m_vector_cache;
             hashmap<element::texture::text, ats::idx>   m_font_cache;
 
-            u32 m_atlas_x = 0, 
+            u32 m_atlas_x = 0,
                 m_atlas_y = 0;
             u32 m_atlas_index = 1;
             u32 m_atlas_height = 0;
 
+            u32 m_staging_atlas_x = 0,
+                m_staging_atlas_y = 0;
+            u32 m_staging_atlas_index = 0;
+            u32 m_staging_atlas_height = 0;
+
             auto save_texture_caches() -> void;
-        
+
         // tick callback & configs
         public: using tickcallback = callback<void(context&, u64)>;
         private:
@@ -51,57 +60,57 @@ namespace ulx {
             scene m_scene;
             color m_background_color;
             cursor m_cursor = cursor::resetcur;
-            
-            bool m_first = true, 
+
+            bool m_first = true,
                  m_dirty = false;
         private:
             auto update_push_constant() -> void;
             auto update_scene_objects() -> void;
-            
+
             auto push_elements(
-                vec<element>& elements, u32& render_index, 
-                const size& parent_size, const point& parent_pos, 
-                box parent_layout, f32 parent_padding, 
-                f32& x_offset, f32& y_offset, u8 align, 
+                vec<element>& elements, u32& render_index,
+                const size& parent_size, const point& parent_pos,
+                box parent_layout, f32 parent_padding,
+                f32& x_offset, f32& y_offset, u8 align,
                 POINT& cursor_pt, HWND pt_hwnd, int left_mouse_state) -> void;
             auto push_element(
-                const element& elem, 
-                const size& siz, const point& pos, 
-                u32& render_index, u32 texture_index, 
+                const element& elem,
+                const size& siz, const point& pos,
+                u32& render_index, u32 texture_index,
                 ats::uv& uv, u8 elemtype) -> void;
             auto compute_layout(
-                size& siz, point& pos, 
-                const size& parent_size, const point& parent_pos, 
-                box parent_layout, 
-                f32& x_offset, f32& y_offset, 
+                size& siz, point& pos,
+                const size& parent_size, const point& parent_pos,
+                box parent_layout,
+                f32& x_offset, f32& y_offset,
                 f32 padding, u8 align) -> void;
             auto event_valid(
-                const element::event::pressed& pressed_event, 
-                const element::event::released& released_event, 
+                const element::event::pressed& pressed_event,
+                const element::event::released& released_event,
                 const element::event::hovered& hovered_event) -> bool;
             auto read_cache() -> void;
 
-        // window handle & window configs & native window states 
+        // window handle & window configs & native window states
         private:
             u32 m_win_title_h, m_client_title_h;
-            
-            HWND m_mainwin = nullptr, 
+
+            HWND m_mainwin = nullptr,
                  m_snapwin = nullptr;
-            bool m_mainwin_titled = false, 
+            bool m_mainwin_titled = false,
                  m_mainwin_resizable = false;
-            u32  m_mainwin_width = 0, 
+            u32  m_mainwin_width = 0,
                  m_mainwin_height = 0;
-            size m_mainwin_minsize, 
+            size m_mainwin_minsize,
                  m_mainwin_maxsize;
-            
-            u32  m_vtitlebar_height, 
-                 m_vclosebtn_width, 
-                 m_vminbtn_width, 
+
+            u32  m_vtitlebar_height,
+                 m_vclosebtn_width,
+                 m_vminbtn_width,
                  m_vmaxbtn_width;
-            bool m_maxtag = false, 
-                 m_mintag = false, 
+            bool m_maxtag = false,
+                 m_mintag = false,
                  m_restoretag = false;
-                 
+
             auto create_window(const wininfo& window_info, const appinfo& app_info) -> void;
 
         // window interfaces
@@ -109,7 +118,7 @@ namespace ulx {
             auto exec() -> int;
             auto exit() const -> void;
             auto set_tick(const tickcallback& callback, u64 delay) -> void;
-            
+
             auto win_show() const -> void;
             auto win_hide() const -> void;
             auto win_size() const -> ulx::size;
@@ -121,7 +130,7 @@ namespace ulx {
             auto win_cursor() const -> point;
             auto win_maxed() const -> bool;
             auto win_mined() const -> bool;
-            
+
             auto win_resize(const ulx::size& size) -> void;
             auto win_move(const point& pos) -> void;
             auto win_set_minsize(const ulx::size& size) -> void;
@@ -145,15 +154,15 @@ namespace ulx {
             VkDeviceMemory             m_texture_image_memory;
             VkSampler                  m_texture_image_sampler;
             VkDescriptorUpdateTemplate m_descriptor_update_template = VK_NULL_HANDLE;
-            VkDeviceSize               m_vertex_size = 0, 
-                                       m_index_size = 0, 
+            VkDeviceSize               m_vertex_size = 0,
+                                       m_index_size = 0,
                                        m_texture_size = 0;
             VkDescriptorPool           m_descriptor_pool;
             VkDeviceMemory             m_shared_memory      = VK_NULL_HANDLE;
             VkFramebuffer              m_shared_framebuffer = VK_NULL_HANDLE;
             HANDLE                     m_shared_handle      = nullptr;
 
-            
+
             vkc::buffer               m_texture_buffer,
                                       m_vertex_buffer,
                                       m_index_buffer;
@@ -161,7 +170,7 @@ namespace ulx {
             vkc::device_queues        m_device_queues;
             vkc::image                m_shared_image;
 
-            
+
             vec<pixmap>                        m_texture_image_pixmaps;
             vec<VkDescriptorSet>               m_descriptor_sets;
             vec<vkc::image>                    m_texture_images;
@@ -177,7 +186,7 @@ namespace ulx {
             bool         m_texture_pushtag = true;
             u32          m_max_frames = 2,
                          m_current_frame = 0;
-            
+
             auto render_frame() -> void;
             auto create_vulkan_objects(const appinfo& application_info, const renderinfo& render_info) -> void;
             auto destroy_vulkan_objects() -> void;
@@ -231,7 +240,7 @@ namespace ulx {
             ID3D11RenderTargetView* m_render_target_view     = nullptr;
             ID3D11Texture2D*        m_shared_texture         = nullptr;
             ID3D11RenderTargetView* m_shared_render_target_view         = nullptr;
-        
+
             auto create_d3d_objects() -> void;
             auto create_render_target_view() -> void;
             auto create_swapchain() -> void;
@@ -243,7 +252,7 @@ namespace ulx {
             static auto WINAPI win32_process(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) -> LRESULT;
             static auto CALLBACK snapwin_process(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) -> LRESULT;
             static VKAPI_ATTR auto VKAPI_CALL debug_callback(VkDebugUtilsMessageSeverityFlagBitsEXT message_severity, [[maybe_unused]] VkDebugUtilsMessageTypeFlagsEXT message_type, const VkDebugUtilsMessengerCallbackDataEXT* callback_data, [[maybe_unused]] auto* user_data) -> VkBool32;
-            
+
         public:
             inline constexpr context() = default;
             constexpr context(const appinfo& appinfo, const wininfo& wininfo, const renderinfo& renderinfo);

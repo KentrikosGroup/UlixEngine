@@ -1,4 +1,5 @@
 #pragma once
+#include <print>
 #include <ulix/path.hpp>
 #include <ulix/requires.hpp>
 #include <ulix/stablestr.hpp>
@@ -19,10 +20,10 @@ namespace ulx {
             this->m_cachedir = std::forward<_path>(cache);
         }
 
-        public: template<typename _path>
-            requires expect<_path, path>
-        inline constexpr auto icon(_path&& icon) -> appinfo& {
-            this->m_iconfile = std::forward<_path>(m_iconfile);
+        public: template<typename t_icopath>
+            requires expect<t_icopath, path>
+        inline constexpr auto icon(t_icopath&& icon) -> appinfo& {
+            this->m_iconfile = std::forward<t_icopath>(icon);
             return *this;
         }
 

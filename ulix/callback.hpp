@@ -95,8 +95,6 @@ namespace ulx {
         public: template<typename... t_callargs>
         inline constexpr auto operator()(t_callargs&&... args) const -> t_result {
             if (invoker == nullptr) {
-                log::uwarn("uninitialized callback, the program will execute normally");
-                
                 if constexpr (!std::is_void_v<t_result>) return {};
                 else return;
             }

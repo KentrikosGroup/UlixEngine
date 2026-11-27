@@ -1,10 +1,10 @@
 #pragma once
+#include <utility>
 #include <variant>
 #include <glm/ext/vector_float4.hpp>
 #include <ulix/callback.hpp>
 #include <ulix/cursor.hpp>
 #include <ulix/font.hpp>
-#include <ulix/log.hpp>
 #include <ulix/box.hpp>
 #include <ulix/point.hpp>
 #include <ulix/requires.hpp>
@@ -60,7 +60,7 @@ namespace ulx {
         cursor    m_curs      = arrowcur;
         glm::vec4 m_data      = {1.0f, 0, 1, 0};
         bool      m_is_shadow = false;
-        bool      m_is_single_texture = false;
+        bool      m_is_staging_texture = false;
 
         public: inline constexpr element() = default;
         public: inline constexpr element(strvw id): m_id(id) {}
@@ -75,8 +75,18 @@ namespace ulx {
             return *this;
         }
 
+        public: inline constexpr auto back(f32 r, f32 g, f32 b, f32 a = 255) -> element& {
+            m_back_color = {r, g, b, a};
+            return *this;
+        }
+
         public: inline constexpr auto border(const color& color) -> element& {
-            m_data = color.to_vec4();
+            m_border_color = color;
+            return *this;
+        }
+
+        public: inline constexpr auto border(f32 r, f32 g, f32 b, f32 a = 255) -> element& {
+            m_border_color = {r, g, b, a};
             return *this;
         }
 
@@ -95,8 +105,18 @@ namespace ulx {
             return *this;
         }
 
-        public: inline constexpr auto pos(const point& p) -> element& {
-            this->m_pos = point(p.x(), p.y());
+        public: inline constexpr auto size(f32 w, f32 h) -> element& {
+            this->m_size = {w, h};
+            return *this;
+        }
+
+        public: inline constexpr auto pos(const point& pos) -> element& {
+            this->m_pos = pos;
+            return *this;
+        }
+
+        public: inline constexpr auto pos(f32 x, f32 y) -> element& {
+            this->m_pos = {x, y};
             return *this;
         }
 
@@ -105,45 +125,46 @@ namespace ulx {
             return *this;
         }
 
-        public: inline constexpr auto single() -> element& {
-            m_is_single_texture = true;
+        public: inline constexpr auto staging() -> element& {
+            m_is_staging_texture = true;
             return *this;
         }
 
         public: template<typename _path>
             requires expect<_path, path>
-        inline constexpr auto texture(_path&& bitmap, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) -> element& {
-            log::expect(bitmap.exists(), "element.hpp: namespace ulx: class element: texture(_path&&): bitmap.exists() == false");
+        inline constexpr auto texture(_path&& bitmap, bool staging = false, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) -> element& {
             m_texture.emplace<texture::bitmap>(std::forward<_path>(bitmap));
             m_data = {sigma, radius, taps, 0};
-
+            m_is_staging_texture = staging;
             return *this;
         }
 
-        public: template<typename _path, typename _size>
-            requires expect<_path, path> && expect<_size, ulx::size>
-        inline constexpr auto texture(_path&& svg, _size&& size) -> element& {
-            log::expect(svg.exists(), "element.hpp: namespace ulx: class element: texture(_path&&, _size&&): svg.exists() == false");
-            m_texture.emplace<texture::vector>(std::forward<_path>(svg), std::forward<_size>(size));
+        public: template<typename t_svgpath, typename t_size>
+            requires expect<t_svgpath, path> && expect<t_size, ulx::size>
+        inline constexpr auto texture(t_svgpath&& svg, t_size&& size, bool staging = false) -> element& {
+            m_size = std::forward<t_size>(size);
+            m_texture.emplace<texture::vector>(std::forward<t_svgpath>(svg), m_size);
+            m_is_staging_texture = staging;
             return *this;
         }
 
         public: template<typename _path>
             requires expect<_path, path>
-        inline constexpr auto icon(strvw id, _path&& svg, const ulx::size& s, bool single = false) -> element& {
+        inline constexpr auto icon(strvw id, _path&& svg, const ulx::size& s, bool staging = false) -> element& {
             return child(element()
                     .back(color::empty())
                     .size(s)
                     .pos(point::center_to(s, m_size))
                     .texture(std::forward<_path>(svg), s)
-                    .when(single, [] ulx_lambda_when { slf.single(); })
+                    .when(staging, [] ulx_lambda_when { slf.staging(); })
             );
         }
 
         public: template<typename _font>
             requires expect<_font, font>
-        inline constexpr auto texture(u8char chr, _font&& font = {}) -> element& {
+        inline constexpr auto texture(u8char chr, _font&& font = {}, bool staging = false) -> element& {
             m_texture.emplace<texture::text>(chr, std::forward<_font>(font));
+            m_is_staging_texture = staging;
             return *this;
         }
 
@@ -244,7 +265,7 @@ namespace ulx {
         public: inline constexpr auto get_data() const -> const glm::vec4& { return m_data; }
         public: inline constexpr auto is_shadow() const -> bool { return m_is_shadow; }
         public: inline constexpr auto get_shadows() -> vec<element>& { return m_shadows; }
-        public: inline constexpr auto is_single_texture() const -> bool { return m_is_single_texture; }
+        public: inline constexpr auto is_staging_texture() const -> bool { return m_is_staging_texture; }
     };
 }
 

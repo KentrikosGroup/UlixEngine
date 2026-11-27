@@ -21,31 +21,33 @@ namespace ulx {
 
         public: inline constexpr pixmap() = default;
         public: inline constexpr pixmap(vec<u8> pixels, u32 width, u32 height) : m_pixels(pixels), m_width(width), m_height(height), m_size(pixels.size()) {}
-        public: inline constexpr pixmap(u32 width, u32 height) : m_pixels(width * height * 4), m_width(width), m_height(height), m_size(width * height * 4) {}
+        public: inline constexpr pixmap(u32 width, u32 height) : m_pixels(width * height * 4, 0), m_width(width), m_height(height), m_size(width * height * 4) {}
 
-        public: inline constexpr static auto from_bitmap(const path& image) -> pixmap {
-            auto decoded = pds::decode(image);
-            return pixmap(std::move(decoded.get<0>()), decoded.get<1>(), decoded.get<2>());
+        public: inline constexpr pixmap(const path& bitmap) {
+            auto decoded = pds::decode(bitmap);
+            m_pixels = decoded.get<0>();
+            m_width = decoded.get<1>();
+            m_height = decoded.get<2>();
+            m_size = m_pixels.size();
         }
 
-        public: inline constexpr static auto from_vector(const path& image, u32 width, u32 height) -> pixmap {
-            auto generated = sds::generate(image, width, height);
-            return pixmap(std::move(generated.get<0>()), generated.get<1>(), generated.get<2>());
+        public: inline constexpr pixmap(const path& svg, const size& size) {
+            auto generated = sds::generate(svg, size.w(), size.h());
+            m_pixels = generated.get<0>();
+            m_width = generated.get<1>();
+            m_height = generated.get<2>();
+            m_size = m_pixels.size();
         }
 
-        public: inline constexpr static auto from_char(const u8char& chr, const font& f = font()) -> pixmap {
-            fgg::char_glyph glyph = fgg::layout_char(chr, f);
-
-            u32 width = static_cast<u32>(glyph.width);
-            u32 height = static_cast<u32>(glyph.height);
-            log::expect(width > 0, "pixmap.hpp: namespace ulx: class pixmap: from_char(const u8char&, const font&): width == 0");
-            log::expect(height > 0, "pixmap.hpp: namespace ulx: class pixmap: from_char(const u8char&, const font&): height == 0");
-
-            auto pm = pixmap(std::move(glyph.bitmap), width, height);
-            return pm;
+        public: inline constexpr pixmap(const u8char& c, const font& font = {}) {
+            auto layouted = fgg::layout_char(c, font);
+            m_pixels = layouted.get<0>();
+            m_width = layouted.get<1>();
+            m_height = layouted.get<2>();
+            m_size = m_pixels.size();
         }
 
-        public: inline constexpr auto size() const -> size { return {static_cast<f32>(m_width), static_cast<f32>(m_height)}; }
+        public: inline constexpr auto size() const -> size { return { f32(m_width), f32(m_height) }; }
         public: inline constexpr auto w() const -> u32 { return m_width; }
         public: inline constexpr auto h() const -> u32 { return m_height; }
         public: inline constexpr auto pixel_size() const -> u64 { return m_size; }

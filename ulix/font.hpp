@@ -1,4 +1,5 @@
 #pragma once
+#include <ulix/path.hpp>
 #include <ulix/types.hpp>
 #include <ulix/stablestr.hpp>
 #include <ulix/requires.hpp>
@@ -6,36 +7,36 @@
 
 namespace ulx {
     class font {
-        pathstr font_path;
-        f32 font_size;
+        path m_path;
+        f32 m_size;
 
-        public: template<typename t_pathstr = pathstr>
-            requires ulx::expect<t_pathstr, pathstr>
-        inline font(t_pathstr&& path = "arial.ttf", f32 size = 16
-        ): font_path(std::forward<t_pathstr>(path)), font_size(size) {}
+        public: template<typename t_path = path>
+            requires ulx::expect<t_path, path>
+        inline font(t_path&& path = "arial.ttf", f32 size = 16
+        ): m_path(std::forward<t_path>(path)), m_size(size) {}
 
         public: inline constexpr auto operator==(const font& other) const -> bool {
-            return font_path == other.font_path &&
-            font_size == other.font_size;
+            return m_path == other.m_path &&
+            m_size == other.m_size;
         }
 
         public: template<typename _pathstr>
             requires ulx::expect<_pathstr, pathstr>
         inline auto path(_pathstr&& name) -> font& {
-            font_path = std::forward<_pathstr>(name);
+            m_path = std::forward<_pathstr>(name);
             return *this;
         }
 
         public: inline auto size(f32 size) -> font& {
-            font_size = size;
+            m_size = size;
             return *this;
         }
 
-        public: inline constexpr auto get_path() const -> const pathstr& { return font_path; }
-        public: inline constexpr auto get_size() const -> f32 { return font_size; }
+        public: inline constexpr auto get_path() const -> const ulx::path& { return m_path; }
+        public: inline constexpr auto get_size() const -> f32 { return m_size; }
 
         public: inline constexpr auto make(f32 size = 16) const -> font {
-            return font(font_path.copy(), size);
+            return { m_path, size };
         }
     };
 }

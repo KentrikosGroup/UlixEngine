@@ -39,21 +39,21 @@ void normal_element() {
         case charelem: {
             vec2 tex_size = textureSize(u_textures[fragment_tex_index], 0);
             vec2 inv_tex_size = 1.0 / tex_size;
-            
+
             float t0 = texture(u_textures[fragment_tex_index], fragment_uv - vec2(inv_tex_size.x * 2.0, 0.0)).r;
             float t1 = texture(u_textures[fragment_tex_index], fragment_uv - vec2(inv_tex_size.x, 0.0)).r;
             float t2 = tex_color.r;
             float t3 = texture(u_textures[fragment_tex_index], fragment_uv + vec2(inv_tex_size.x, 0.0)).r;
             float t4 = texture(u_textures[fragment_tex_index], fragment_uv + vec2(inv_tex_size.x * 2.0, 0.0)).r;
-            
+
             const float w0 = 0.274;
             const float w1 = 0.452;
             const float w2 = 0.274;
-            
+
             float c  = w0 * t1 + w1 * t2 + w2 * t3;
             float cl = w0 * t0 + w1 * t1 + w2 * t2;
             float cr = w0 * t2 + w1 * t3 + w2 * t4;
-            
+
             float edge = (cr - cl) * 0.35;
             float edge_mask = c * (1.0 - c) * 4.0;
             edge_mask = clamp(edge_mask * edge_mask, 0.0, 1.0);
@@ -62,15 +62,15 @@ void normal_element() {
             float r = clamp(c - edge * edge_mask * strength, 0.0, 1.0);
             float g = c;
             float b = clamp(c + edge * edge_mask * strength, 0.0, 1.0);
-            
+
             vec3 subpixel = vec3(r, g, b);
             const vec3 LUMA = vec3(0.229, 0.687, 0.084);
             float luma = dot(subpixel, LUMA);
             subpixel = mix(subpixel, vec3(luma), 0.12);
-            
+
             subpixel = pow(subpixel, vec3(1.0 / 1.5));
             subpixel = clamp((subpixel - 0.49) * 1.21 + 0.49, 0.0, 1.0);
-            
+
             float alpha = max(max(subpixel.r, subpixel.g), subpixel.b);
             tex_color = vec4(subpixel * fragment_data.rgb, alpha * fragment_data.a);
             break;
@@ -81,7 +81,7 @@ void normal_element() {
             float sigma = fragment_data.x;
             int radius = int(fragment_data.y);
             int taps = int(fragment_data.z);
-            
+
             float total_weight = 0.0;
             float weights[64];
             for (int i = 0; i < taps; i++) {
@@ -94,17 +94,17 @@ void normal_element() {
             for (int i = 0; i < taps; i++) {
                 weights[i] /= total_weight;
             }
-            
+
             vec2 tex_size = textureSize(u_textures[fragment_tex_index], 0);
             vec2 inv = 1.0 / tex_size;
-            
+
             vec4 horizontal = vec4(0.0);
             for (int i = 0; i < taps; i++) {
                 int offset = i - radius;
                 vec2 uv = fragment_uv + vec2(float(offset) * inv.x, 0.0);
                 horizontal += weights[i] * texture(u_textures[fragment_tex_index], uv);
             }
-            
+
             vec4 result = vec4(0.0);
             for (int i = 0; i < taps; i++) {
                 int offset = i - radius;
@@ -117,7 +117,7 @@ void normal_element() {
                 }
                 result += weights[i] * vertical_pass;
             }
-            
+
             tex_color = result;
             break;
         } default: break;
@@ -139,11 +139,11 @@ void shadow_element() {
     bool inset = fragment_data.x > 0.5;
     float blur_radius = fragment_border_width;
     float corner_radius = fragment_corner_radius;
-    
+
     vec2 local_pos = fragment_position - fragment_center;
     float element_dist = rounded_box_sdf(local_pos, fragment_half_size, corner_radius);
     float fw = fwidth(element_dist);
-    
+
     float shadow_alpha;
     if (inset) {
         shadow_alpha = smoothstep(-fw, fw, -element_dist);
@@ -158,7 +158,7 @@ void shadow_element() {
             shadow_alpha *= 1.0 - exp(-fade * fade * fragment_data.y);
         }
     }
-    
+
     vec3 shadow_color = fragment_color.rgb;
     float final_alpha = shadow_alpha * fragment_color.a;
     out_color = vec4(shadow_color * final_alpha, final_alpha);

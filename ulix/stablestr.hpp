@@ -76,9 +76,6 @@ namespace ulx {
             auto remaining = size - cur_len - 1;
             auto copy_len = std::min(sview.size(), remaining);
             
-            if (copy_len < sview.size())
-                log::uwarn("the maximum size of the stablestr is {}, but the size after splicing is greater, directly truncated the excess part, the program will executing normally", size);
-            
             std::memcpy(str_array.data() + cur_len, sview.data(), copy_len);
             str_array[cur_len + copy_len] = '\0';
             return *this;
@@ -88,9 +85,6 @@ namespace ulx {
             auto cur_len = std::strlen(cstr());
             auto remaining = size - cur_len - 1;
             auto copy_len = std::min(str.len(), remaining);
-            
-            if (copy_len < str.len())
-                log::uwarn("the maximum size of the stablestr is {}, but the size after splicing is greater, directly truncated the excess part, the program will executing normally", size);
             
             std::memcpy(str_array.data() + cur_len, str.cstr(), copy_len);
             str_array[cur_len + copy_len] = '\0';
@@ -102,7 +96,7 @@ namespace ulx {
             if (cur_len < size - 1) {
                 str_array[cur_len] = ch;
                 str_array[cur_len + 1] = '\0';
-            } else log::uwarn("the maximum size of the stablestr is {}, but the size after splicing is greater, directly truncated the excess part, the program will executing normally", size);
+            }
             return *this;
         }
 
@@ -133,7 +127,7 @@ namespace ulx {
         }
 
         public: friend inline constexpr auto operator+(const char* lhs, const stablestr& rhs) -> stablestr {
-            stablestr result(lhs);
+            auto result = stablestr(lhs);
             result += rhs.cstr();
             return result;
         }
@@ -144,6 +138,23 @@ namespace ulx {
             auto [ptr, ec] = std::to_chars(result.str_array.data(), result.str_array.data() + size - 1, value);
             *ptr = '\0';
             return result;
+        }
+
+        public: inline constexpr auto operator[](u64 index) const -> char {
+            return str_array[index];
+        }
+
+        public: inline constexpr auto operator[](u64 index) -> char& {
+            return str_array[index];
+        }
+
+        public: inline constexpr operator strvw() const {
+            return strvw(str_array.data(), std::strlen(str_array.data()));
+        }
+
+        public: friend inline constexpr auto operator<<(std::ostream& os, const stablestr& s) -> std::ostream& {
+            os << strvw(s.str_array.data(), std::strlen(s.str_array.data()));
+            return os;
         }
 
         public: inline constexpr auto begin() const -> const char* { return str_array.data(); }

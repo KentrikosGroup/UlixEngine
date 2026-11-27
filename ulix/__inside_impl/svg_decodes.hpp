@@ -19,10 +19,8 @@ namespace ulx::sds {
     inline static constexpr auto generate(const path& image, u32 width, u32 height) -> pack<vec<u8>, u32, u32> {
         pathstr file_path = image.str();
         resvg_render_tree* tree = nullptr;
-        if (resvg_parse_tree_from_file(file_path.cstr(), get_options(), &tree) != RESVG_OK) {
-            log::uerror("parse svg tree from file {} failed, returning as a 1x1 empty pixmap", image.str().cstr());
-            return { vec<u8>(4, 0), 1, 1 };
-        }
+        if (resvg_parse_tree_from_file(file_path.cstr(), get_options(), &tree) != RESVG_OK)
+            return { {4}, 1, 1 };
 
         resvg_size size = resvg_get_image_size(tree);
         u32 canvas_w = width * 2;
@@ -45,6 +43,6 @@ namespace ulx::sds {
         resvg_render(tree, transform, canvas_w, canvas_h, reinterpret_cast<char*>(pixels.data()));
         resvg_tree_destroy(tree);
 
-        return {std::move(pixels), canvas_w, canvas_h};
+        return { std::move(pixels), canvas_w, canvas_h };
     }
 }

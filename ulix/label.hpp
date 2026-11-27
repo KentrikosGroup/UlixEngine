@@ -6,8 +6,8 @@ namespace ulx {
     class label: public element {
         public: inline constexpr label() = default;
         public: inline constexpr label(strvw id, const str& txt, const font& font = {}, const color& color = {255, 255, 255}) {
-            auto metrics = fgg::line_metrics(font);
-            f32 height = wfn::logical(metrics.template get<2>());
+            auto metrics = fgg::compute_metrics(font);
+            f32 height = wfn::logical(metrics.get<2>());
 
             size({0, height});
             align(alignleft | aligntop);
@@ -32,7 +32,7 @@ namespace ulx {
                     .texture(glyph_str, font)
                     .size(ulx::size::autos())
                     .border(0).corner(0).back(color::empty());
-                c.data(glm::vec4{color.r1(), color.g1(), color.b1(), color.a1()});
+                c.data(color.to_vec4());
                 child(c);
             }
         }
