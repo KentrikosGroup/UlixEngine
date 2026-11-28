@@ -1,7 +1,7 @@
 #pragma once
-#include <glm/ext/vector_float4.hpp>
 #include <ulix/types.hpp>
 #include <ulix/autohasher.hpp>
+#include <ulix/__inside_impl/vulkan_maths.hpp>
 
 namespace ulx {
     class color {
@@ -29,7 +29,7 @@ namespace ulx {
         public: inline constexpr auto a1() const -> f32 { return m_a / 255.0f; }
     
         public: inline constexpr static auto empty() -> color { return color(0, 0, 0, 0); }
-        public: inline constexpr auto to_vec4() const -> glm::vec4 { return {r1(), g1(), b1(), a1()}; }
+        public: inline constexpr auto to_vec4() const -> vm::vec4 { return { r1(), g1(), b1(), a1() }; }
             
         public: inline constexpr auto operator==(const color& other) const -> bool = default;
     };

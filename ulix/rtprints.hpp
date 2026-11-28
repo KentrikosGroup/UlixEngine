@@ -1,6 +1,5 @@
 #pragma once
 #include <iostream>
-#include <sstream>
 #include <ulix/stablestr.hpp>
 #include <ulix/types.hpp>
 

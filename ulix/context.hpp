@@ -5,7 +5,6 @@
 #define UNICODE
 
 #include <future>
-#include <glm/ext/matrix_clip_space.hpp>
 #include <ulix/__class_decl/context.hpp>
 #include <ulix/__inside_impl/vulkan_classes.hpp>
 #include <ulix/__inside_impl/vulkan_shader_data_classes.hpp>
@@ -19,9 +18,9 @@
 
 
 inline auto ulx::context::update_push_constant() -> void {
-    m_pushconstant.projection = glm::ortho(
-        0.0f, static_cast<ulx::f32>(m_mainwin_width),
-        static_cast<ulx::f32>(m_mainwin_height), 0.0f,
+    m_pushconstant.projection = vm::ortho(
+        0.0f, f32(m_mainwin_width),
+        f32(m_mainwin_height), 0.0f,
         -1.0f, 1.0f);
 }
 
@@ -134,21 +133,21 @@ inline auto ulx::context::push_element(
     f32 y = wfn::physical(pos.y());
     f32 width = wfn::physical(siz.w());
     f32 height = wfn::physical(siz.h());
-    glm::vec2 half_size = {width / 2.0f, height / 2.0f};
-    glm::vec2 center = {x + half_size.x, m_mainwin_height - (y + half_size.y) + 0.5f};
-    glm::vec2 top_left = center - half_size;
-    glm::vec2 top_right = {center.x + half_size.x, center.y - half_size.y};
-    glm::vec2 bottom_right = center + half_size;
-    glm::vec2 bottom_left = {center.x - half_size.x, center.y + half_size.y};
-    glm::vec4 background_color_vec = background_color.to_vec4();
-    glm::vec4 border_color_vec = border_color.to_vec4();
+    vm::vec2 half_size = {width / 2.0f, height / 2.0f};
+    vm::vec2 center = {x + half_size.x, m_mainwin_height - (y + half_size.y) + 0.5f};
+    vm::vec2 top_left = {center.x - half_size.x, center.y - half_size.y};
+    vm::vec2 top_right = {center.x + half_size.x, center.y - half_size.y};
+    vm::vec2 bottom_right = {center.x + half_size.x, center.y + half_size.y};
+    vm::vec2 bottom_left = {center.x - half_size.x, center.y + half_size.y};
+    vm::vec4 background_color_vec = background_color.to_vec4();
+    vm::vec4 border_color_vec = border_color.to_vec4();
 
     point& uvpos = uv.get<0>();
     f32 uvx = uvpos.x(), uvy = uvpos.y();
     ulx::size& uvsiz = uv.get<1>();
     f32 uvw = uvsiz.w(), uvh = uvsiz.h();
 
-    glm::vec4 data = elem.get_data();
+    auto data = elem.get_data();
     m_vertices.insert(m_vertices.end(), {
         {top_right,    background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx + uvw, uvy + uvh}, texture_index, elemtype, data},
         {top_left,     background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx, uvy + uvh},       texture_index, elemtype, data},

@@ -1,11 +1,9 @@
 #pragma once
-
-#include "types.hpp"
-#include "ulix/log.hpp"
-#include <cstddef>
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <ulix/types.hpp>
+#include <ulix/log.hpp>
 
 namespace ulx::wfn {
     inline UINT screen_physical_width() {

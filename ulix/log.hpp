@@ -4,8 +4,6 @@
 #include <windows.h>
 #include <vulkan/vulkan_core.h>
 #include <ulix/types.hpp>
-#include <format>
-#include <print>
 
 #ifndef ULIXRELEASE
 namespace ulx::log {
@@ -66,7 +64,7 @@ namespace ulx::log {
     }
     
     template<typename... Args> [[noreturn]] inline constexpr void err(const char* format, Args&&... args) {
-        std::println("ulix: \x1b[91merror:\x1b[0m {}", std::vformat(format, std::make_format_args(args...)));
+        // std::println("ulix: \x1b[91merror:\x1b[0m {}", std::vformat(format, std::make_format_args(args...)));
         std::_Exit(-1);
     }
 
@@ -81,7 +79,7 @@ namespace ulx::log {
     template<typename... Args> inline constexpr void vk(VkResult result, const char* format, Args&&... args) {
         if (result != VK_SUCCESS) {
             ulx::str error_code = std::format("VkResult: {} ({})", static_cast<ulx::u32>(result), vkresult_to_string(result));
-            std::println("ulix: \x1b[91merror:\x1b[0m {}, {}. (https://github.com/KentrikosGroup/UlixEngine)", std::vformat(format, std::make_format_args(args...)), error_code);
+            // std::println("ulix: \x1b[91merror:\x1b[0m {}, {}. (https://github.com/KentrikosGroup/UlixEngine)", std::vformat(format, std::make_format_args(args...)), error_code);
             std::_Exit(-1);
         }
     }
@@ -89,15 +87,15 @@ namespace ulx::log {
     template<typename... Args> inline constexpr void hr(HRESULT result, const char* format, Args&&... args) {
         if (FAILED(result)) {
             ulx::str error_code = std::format("HRESULT: {}", static_cast<ulx::u32>(result));
-            std::println("ulix: \x1b[91merror:\x1b[0m {}, {}. (https://github.com/KentrikosGroup/UlixEngine)", std::vformat(format, std::make_format_args(args...)), error_code);
+            // std::println("ulix: \x1b[91merror:\x1b[0m {}, {}. (https://github.com/KentrikosGroup/UlixEngine)", std::vformat(format, std::make_format_args(args...)), error_code);
             std::_Exit(-1);
         }
     }
 
     template<typename... Args>
     inline constexpr void warn(bool condition, const char* format, Args&&... args) {
-        if (!condition)
-        std::println("ulix: \x1b[93mwarning:\x1b[0m {}", std::vformat(format, std::make_format_args(args...)));
+        // if (!condition)
+        // std::println("ulix: \x1b[93mwarning:\x1b[0m {}", std::vformat(format, std::make_format_args(args...)));
     }
 }
 #else
@@ -113,6 +111,6 @@ namespace ulx::log {
 namespace ulx {
     template<typename... Args>
     inline constexpr void info(const char* format, Args&&... args) {
-        std::println("ulix: \x1b[94minfo:\x1b[0m {}", std::vformat(format, std::make_format_args(args...)));
+        // std::println("ulix: \x1b[94minfo:\x1b[0m {}", std::vformat(format, std::make_format_args(args...)));
     }
 }

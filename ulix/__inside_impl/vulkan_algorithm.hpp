@@ -1,5 +1,4 @@
 #pragma once
-#include <glm/glm.hpp>
 #include <ulix/pixmap.hpp>
 #include <ulix/color.hpp>
 #include <ulix/path.hpp>

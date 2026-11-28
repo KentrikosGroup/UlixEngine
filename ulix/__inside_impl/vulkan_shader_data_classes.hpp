@@ -1,9 +1,7 @@
 #pragma once
-#include "vulkan/vulkan_core.h"
 #define VK_USE_PLATFORM_WIN32_KHR
-#include "../types.hpp"
 #include <vulkan/vulkan.h>
-#include <glm/glm.hpp>
+#include <ulix/__inside_impl/vulkan_maths.hpp>
 
 namespace ulx::vks {
     enum elemtype {
@@ -14,17 +12,17 @@ namespace ulx::vks {
     };
 
     struct vertex {
-        glm::vec2 position;
-        glm::vec4 color;
+        vm::vec2 position;
+        vm::vec4 color;
         ulx::f32 corner_radius;
-        glm::vec2 half_size;
+        vm::vec2 half_size;
         ulx::f32 border_width;
-        glm::vec4 border_color;
-        glm::vec2 center;
-        glm::vec2 uv;
+        vm::vec4 border_color;
+        vm::vec2 center;
+        vm::vec2 uv;
         ulx::u32 tex_index;
         ulx::u8 elemtype;
-        glm::vec4 data;
+        vm::vec4 data;
 
         inline static auto get_binding_description() -> VkVertexInputBindingDescription {
             VkVertexInputBindingDescription binding_description{};
@@ -68,6 +66,6 @@ namespace ulx::vks {
     };
 
     struct pushconstant {
-        glm::mat4 projection;
+        vm::mat4 projection;
     };
 }

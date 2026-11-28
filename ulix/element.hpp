@@ -1,7 +1,6 @@
 #pragma once
 #include <utility>
 #include <variant>
-#include <glm/ext/vector_float4.hpp>
 #include <ulix/callback.hpp>
 #include <ulix/cursor.hpp>
 #include <ulix/font.hpp>
@@ -58,7 +57,7 @@ namespace ulx {
 
         texture::variant m_texture;
         cursor    m_curs      = arrowcur;
-        glm::vec4 m_data      = {1.0f, 0, 1, 0};
+        vm::vec4 m_data      = {1.0f, 0, 1, 0};
         bool      m_is_shadow = false;
         bool      m_is_staging_texture = false;
 
@@ -134,7 +133,7 @@ namespace ulx {
             requires expect<_path, path>
         inline constexpr auto texture(_path&& bitmap, bool staging = false, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) -> element& {
             m_texture.emplace<texture::bitmap>(std::forward<_path>(bitmap));
-            m_data = {sigma, radius, taps, 0};
+            m_data = {sigma, f32(radius), f32(taps), 0};
             m_is_staging_texture = staging;
             return *this;
         }
@@ -240,7 +239,7 @@ namespace ulx {
         }
 
         public: template<typename t_vec4>
-            requires expect<t_vec4, glm::vec4>
+            requires expect<t_vec4, vm::vec4>
         inline constexpr auto data(t_vec4&& data) -> element& {
             m_data = std::forward<t_vec4>(data);
             return *this;
@@ -262,7 +261,7 @@ namespace ulx {
         public: inline constexpr auto get_pressed_event() const -> const event::pressed& { return m_pressed; }
         public: inline constexpr auto get_hovered_event() const -> const event::hovered& { return m_hovered; }
         public: inline constexpr auto get_cursor() const -> ulx::cursor { return m_curs; }
-        public: inline constexpr auto get_data() const -> const glm::vec4& { return m_data; }
+        public: inline constexpr auto get_data() const -> const vm::vec4& { return m_data; }
         public: inline constexpr auto is_shadow() const -> bool { return m_is_shadow; }
         public: inline constexpr auto get_shadows() -> vec<element>& { return m_shadows; }
         public: inline constexpr auto is_staging_texture() const -> bool { return m_is_staging_texture; }
