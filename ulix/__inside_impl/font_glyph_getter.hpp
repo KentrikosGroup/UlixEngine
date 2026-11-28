@@ -11,7 +11,7 @@
 #include <ulix/__required_libraries/freetype/freetype.hpp>
 
 namespace ulx::fgg {
-    inline static auto is_fullwidth_punct(u32 cp) -> bool {
+    inline static constexpr auto is_fullwidth_punct(u32 cp) noexcept -> bool {
         return (cp >= 0x3001 && cp <= 0x3002) ||                                                  // 、。
                (cp >= 0x3008 && cp <= 0x3011 && cp % 2) ||                                        // 》」』】
                (cp == 0xFF01 || cp == 0xFF09 || cp == 0xFF0C || cp == 0xFF0E) ||                  // ！），．
@@ -23,13 +23,13 @@ namespace ulx::fgg {
     inline static std::mutex cache_mutex;
     inline static hashmap<pathstr, pack<bytes, FT_Face>> font_cache;
     inline static FT_Library ft_library = nullptr;
-    inline static auto init_freetype = []() -> std::nullptr_t {
+    inline static auto init_freetype = []() constexpr noexcept -> std::nullptr_t {
         FT_Error error_code = FT_Init_FreeType(&ft_library);
         log::uassert(error_code == 0, "initialize freetype library failed, error code: {}", error_code);
         return nullptr;
     }();
 
-    inline static auto get_path(const font& font) -> path {
+    inline static constexpr auto get_path(const font& font) noexcept -> path {
         path fontpath = font.get_path();
         if (!fontpath.exists())
             fontpath = path("C:\\Windows\\Fonts\\").with(fontpath.str());
@@ -38,12 +38,12 @@ namespace ulx::fgg {
         return fontpath;
     }
 
-    inline static auto load_face(const font& font) -> FT_Face {
+    inline static constexpr auto load_face(const font& font) noexcept -> FT_Face {
         path fontpath = get_path(font);
 
         FT_Face cached_face = nullptr;
         bool found = false;
-        ulx::guard(cache_mutex, [&]() {
+        ulx::guard(cache_mutex, [&]() constexpr noexcept {
             auto it = font_cache.find(fontpath.str());
             if (it != font_cache.end()) {
                 cached_face = it->second.get<1>();
@@ -74,7 +74,7 @@ namespace ulx::fgg {
         });
     }
 
-    inline auto decode_utf8(const ulx::str& text, ulx::u64& pos) -> ulx::u32 {
+    inline static constexpr auto decode_utf8(const ulx::str& text, ulx::u64& pos) noexcept -> ulx::u32 {
         u8 byte = u8(text[pos]);
         u32 codepoint;
 
@@ -101,7 +101,7 @@ namespace ulx::fgg {
         return codepoint;
     }
 
-    inline auto get_codepoint(const u8char& chr) -> u32 {
+    inline static constexpr auto get_codepoint(const u8char& chr) noexcept -> u32 {
         u8 byte = u8(chr[0]);
 
         u32 codepoint;
@@ -124,7 +124,7 @@ namespace ulx::fgg {
         return codepoint;
     }
 
-    inline static auto layout_char(const u8char& chr, const font& font) -> pack<vec<u8>, u32, u32> {
+    inline static constexpr auto layout_char(const u8char& chr, const font& font) noexcept -> pack<vec<u8>, u32, u32> {
         FT_Face face = load_face(font);
         if (!face) return { {4}, 1, 1 };
 
@@ -175,7 +175,7 @@ namespace ulx::fgg {
         return { std::move(pixels), u32(box_width), u32(box_height) };
     }
 
-    inline static auto compute_metrics(const font& font) -> pack<f32, f32, f32> {
+    inline static constexpr auto compute_metrics(const font& font) noexcept -> pack<f32, f32, f32> {
         f32 size = font.get_size();
         FT_Face face = load_face(font.make(wfn::physical(size)));
         if (!face) return {size / 2.0f, size / 2.0f, size};
