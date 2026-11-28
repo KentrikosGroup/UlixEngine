@@ -4,32 +4,28 @@
 #include <ulix/stablestr.hpp>
 
 namespace ulx {
-    class appinfo {
+    class appinfo final {
         stablestr<> m_appid;
         path        m_cachedir;
         path        m_iconfile;
 
-        public: inline constexpr appinfo() = default;
+        public: inline constexpr appinfo() noexcept = default;
 
-        public: template<typename _stablestr, typename _path>
-            requires expect<_stablestr, stablestr<>> && expect<_path, path>
-            inline constexpr appinfo(_stablestr&& appid, _path&& cache) {
+        public: template<typename t_appid_stablestr, typename t_cache_path>
+            requires expect<t_appid_stablestr, stablestr<>> && expect<t_cache_path, path>
+        inline constexpr appinfo(t_appid_stablestr&& appid, t_cache_path&& cache) noexcept: 
+            m_appid(appid), m_cachedir(cache) { }
 
-            this->m_appid = std::forward<_stablestr>(appid);
-            this->m_cachedir = std::forward<_path>(cache);
-        }
-
-        public: template<typename t_icopath>
-            requires expect<t_icopath, path>
-        inline constexpr auto icon(t_icopath&& icon) -> appinfo& {
-            this->m_iconfile = std::forward<t_icopath>(icon);
+        public: template<typename t_icon_path>
+            requires expect<t_icon_path, path>
+        inline constexpr auto icon(t_icon_path&& icon) -> appinfo& {
+            this->m_iconfile = std::forward<t_icon_path>(icon);
             return *this;
         }
 
-        public: inline constexpr auto operator=(const appinfo& other) -> appinfo& = default;
-
-        public: inline constexpr auto get_appid() const -> const stablestr<>& { return m_appid; }
-        public: inline constexpr auto get_cachedir() const -> const path& { return m_cachedir; }
-        public: inline constexpr auto get_iconfile() const -> const path& { return m_iconfile; }
+        public: inline constexpr auto operator=(const appinfo& other) noexcept -> appinfo& = default;
+        public: inline constexpr auto get_appid() const noexcept -> const stablestr<>& { return m_appid; }
+        public: inline constexpr auto get_cachedir() const noexcept -> const path& { return m_cachedir; }
+        public: inline constexpr auto get_iconfile() const noexcept -> const path& { return m_iconfile; }
     };
 }

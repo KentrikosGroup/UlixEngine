@@ -3,7 +3,7 @@
 #include <ulix/pixmap.hpp>
 
 namespace ulx::tim {
-    struct tex_data {
+    struct tex_data final {
         u32 id;
         const pixmap* pm;
     };

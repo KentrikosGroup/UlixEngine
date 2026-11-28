@@ -185,8 +185,7 @@ namespace ulx {
 }
 
 namespace std {
-    template<ulx::u64 size>
-    struct hash<ulx::stablestr<size>> {
+    template<ulx::u64 size> struct hash<ulx::stablestr<size>> {
         size_t operator()(const ulx::stablestr<size>& s) const noexcept {
             return ulx::make_hash(ulx::strvw(s.cstr(), s.len()));
         }

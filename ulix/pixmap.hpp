@@ -14,16 +14,16 @@
 
 
 namespace ulx {
-    class pixmap {
+    class pixmap final {
         u32 m_width, m_height;
         u64 m_size;
         vec<u8> m_pixels;
 
-        public: inline constexpr pixmap() = default;
-        public: inline constexpr pixmap(vec<u8> pixels, u32 width, u32 height) : m_pixels(pixels), m_width(width), m_height(height), m_size(pixels.size()) {}
-        public: inline constexpr pixmap(u32 width, u32 height) : m_pixels(width * height * 4, 0), m_width(width), m_height(height), m_size(width * height * 4) {}
+        public: inline constexpr pixmap() noexcept = default;
+        public: inline constexpr pixmap(vec<u8> pixels, u32 width, u32 height) noexcept: m_pixels(pixels), m_width(width), m_height(height), m_size(pixels.size()) {}
+        public: inline constexpr pixmap(u32 width, u32 height) noexcept: m_pixels(width * height * 4, 0), m_width(width), m_height(height), m_size(width * height * 4) {}
 
-        public: inline constexpr pixmap(const path& bitmap) {
+        public: inline constexpr pixmap(const path& bitmap) noexcept {
             auto decoded = pds::decode(bitmap);
             m_pixels = decoded.get<0>();
             m_width = decoded.get<1>();
@@ -31,7 +31,7 @@ namespace ulx {
             m_size = m_pixels.size();
         }
 
-        public: inline constexpr pixmap(const path& svg, const size& size) {
+        public: inline constexpr pixmap(const path& svg, const size& size) noexcept {
             auto generated = sds::generate(svg, size.w(), size.h());
             m_pixels = generated.get<0>();
             m_width = generated.get<1>();
@@ -39,7 +39,7 @@ namespace ulx {
             m_size = m_pixels.size();
         }
 
-        public: inline constexpr pixmap(const u8char& c, const font& font = {}) {
+        public: inline constexpr pixmap(const u8char& c, const font& font = {}) noexcept {
             auto layouted = fgg::layout_char(c, font);
             m_pixels = layouted.get<0>();
             m_width = layouted.get<1>();
@@ -47,13 +47,13 @@ namespace ulx {
             m_size = m_pixels.size();
         }
 
-        public: inline constexpr auto size() const -> size { return { f32(m_width), f32(m_height) }; }
-        public: inline constexpr auto w() const -> u32 { return m_width; }
-        public: inline constexpr auto h() const -> u32 { return m_height; }
-        public: inline constexpr auto pixel_size() const -> u64 { return m_size; }
-        public: inline constexpr auto pixels() -> vec<ulx::u8>& { return m_pixels; }
+        public: inline constexpr auto size() const noexcept -> size { return { f32(m_width), f32(m_height) }; }
+        public: inline constexpr auto w() const noexcept -> u32 { return m_width; }
+        public: inline constexpr auto h() const noexcept -> u32 { return m_height; }
+        public: inline constexpr auto pixel_size() const noexcept -> u64 { return m_size; }
+        public: inline constexpr auto pixels() noexcept -> vec<ulx::u8>& { return m_pixels; }
 
-        public: inline constexpr auto savepng(const path& p) const -> void {
+        public: inline constexpr auto savepng(const path& p) const noexcept -> void {
             bytes out;
             fpng::fpng_encode_image_to_memory(m_pixels.data(), m_width, m_height, 4, out);
             p.write(out);

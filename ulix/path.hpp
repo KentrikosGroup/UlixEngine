@@ -6,37 +6,37 @@
 #include <fstream>
 
 namespace ulx {
-    class path {
+    class path final {
         pathstr m_path;
 
-        public: inline constexpr path() = default;
+        public: inline constexpr path() noexcept = default;
 
-        public: template<typename _pathstr>
-                requires ulx::expect<_pathstr, pathstr>
-        inline constexpr path(_pathstr&& path): m_path(std::forward<_pathstr>(path)) { correct_path(); }
-        public: inline constexpr path(std::filesystem::path&& path): m_path(std::move(path.string())) { correct_path(); }
-        public: inline constexpr path(const std::filesystem::path& path): m_path(path.string()) { correct_path(); }
-        public: inline constexpr auto operator==(const path& other) const -> bool = default;
+        public: template<typename t_pathstr>
+                requires ulx::expect<t_pathstr, pathstr>
+        inline constexpr path(t_pathstr&& path) noexcept: m_path(std::forward<t_pathstr>(path)) { correct_path(); }
+        public: inline constexpr path(std::filesystem::path&& path) noexcept: m_path(std::move(path.string())) { correct_path(); }
+        public: inline constexpr path(const std::filesystem::path& path) noexcept: m_path(path.string()) { correct_path(); }
+        public: inline constexpr auto operator==(const path& other) const noexcept -> bool = default;
 
-        public: inline constexpr auto read_str() const -> str {
+        public: inline constexpr auto read_str() const noexcept -> str {
             std::ifstream file_handle = std::ifstream(m_path.cstr());
             if (!file_handle.is_open()) return {};
             
             return ulx::str(std::istreambuf_iterator<char>(file_handle), std::istreambuf_iterator<char>());
         }
 
-        public: inline constexpr auto read_bytes() const -> bytes {
+        public: inline constexpr auto read_bytes() const noexcept -> bytes {
             std::ifstream file_handle = std::ifstream(m_path.cstr(), std::ios::binary);
             if (!file_handle.is_open()) return {};
             
             return bytes(std::istreambuf_iterator<char>(file_handle), std::istreambuf_iterator<char>());
         }
 
-        public: inline constexpr auto exists() const -> bool { return std::filesystem::exists(m_path.cstr()); }
-        public: inline constexpr auto suffix() const -> str { return std::filesystem::path(m_path.cstr()).extension().string(); }
-        public: inline constexpr auto str() const -> const pathstr& { return m_path; }
+        public: inline constexpr auto exists() const noexcept -> bool { return std::filesystem::exists(m_path.cstr()); }
+        public: inline constexpr auto suffix() const noexcept -> str { return std::filesystem::path(m_path.cstr()).extension().string(); }
+        public: inline constexpr auto str() const noexcept -> const pathstr& { return m_path; }
 
-        private: inline constexpr auto withps(const pathstr& subpath) const -> path {
+        private: inline constexpr auto withps(const pathstr& subpath) const noexcept -> path {
             const char* cur = m_path.cstr();
             const char* sub = subpath.cstr();
 
@@ -53,23 +53,23 @@ namespace ulx {
         }
 
         public: template<typename... Args>
-        inline constexpr auto with(Args&&... args) const -> path {
+        inline constexpr auto with(Args&&... args) const noexcept -> path {
             path result = *this;
             ((result = result.withps(std::forward<Args>(args))), ...);
             return result;
         }
 
-        public: inline auto write(const ulx::str& content) const -> void {
+        public: inline constexpr auto write(const ulx::str& content) const noexcept -> void {
             std::ofstream file_handle(m_path.cstr(), std::ios::binary);
             file_handle.write(content.c_str(), content.length());
         }
 
-        public: inline auto write(const bytes& content) const -> void {
+        public: inline constexpr auto write(const bytes& content) const noexcept -> void {
             std::ofstream file_handle(m_path.cstr(), std::ios::binary);
             file_handle.write(reinterpret_cast<const char*>(content.data()), content.size());
         }
 
-        private: inline constexpr auto correct_path() -> void {
+        private: inline constexpr auto correct_path() noexcept -> void {
             char* start = m_path.cstr();
             char* s = start;
             if (!s) return;
@@ -106,7 +106,7 @@ namespace ulx {
             start[o] = '\0';
         }
 
-        public: inline constexpr auto parent() const -> path {
+        public: inline constexpr auto parent() const noexcept -> path {
             const char* cur = m_path.cstr();
             if (!cur || *cur == '\0') return *this;
 
@@ -137,8 +137,7 @@ namespace ulx {
 }
 
 namespace std {
-    template<>
-    struct hash<ulx::path> {
+    template<> struct hash<ulx::path> {
         size_t operator()(const ulx::path& p) const noexcept {
             return ulx::make_hash(p.str());
         }

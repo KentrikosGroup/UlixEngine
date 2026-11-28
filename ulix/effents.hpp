@@ -10,127 +10,127 @@
 #define ulx_lambda_pressed (ulx::context& ctx, ulx::element& slf)
 
 namespace ulx {
-    class gradcolor {
-        color current_color;
-        color start_color;
-        color target_color;
-        u64 start_time = 0;
-        u64 duration = 1000;
-        bool animating = false;
+    class gradcolor final {
+        color m_current_color;
+        color m_start_color;
+        color m_target_color;
+        u64   m_start_time = 0;
+        u64   m_duration = 1000;
+        bool  m_animating = false;
 
         public: using easing_callback = callback<f32(f32)>;
 
-        public: inline constexpr gradcolor() = default;
-        public: template<typename _color>
-            requires ulx::expect<_color, color>
-        inline constexpr gradcolor(_color&& start) {
-            current_color = std::forward<_color>(start);
-            start_color = std::forward<_color>(start);
-        }
+        public: inline constexpr gradcolor() noexcept = default;
+        public: inline constexpr gradcolor(const color& start) noexcept: 
+            m_current_color(start), m_start_color(start) {}
                 
-        public: template<typename _color>
-            requires ulx::expect<_color, color>
-        inline constexpr auto to(_color&& target, u64 duration, const easing_callback& easing = inout2) -> color {
-            if (!animating || target != target_color) {
-                start_color = current_color;
-                target_color = target;
+        public: template<typename t_target_color>
+            requires ulx::expect<t_target_color, color>
+        inline constexpr auto to(t_target_color&& target, u64 duration, const easing_callback& easing = inout2) noexcept -> color {
+            if (!m_animating || target != m_target_color) {
+                m_start_color = m_current_color;
+                m_target_color = target;
                 duration = duration;
-                start_time = get_time();
-                animating = true;
+                m_start_time = get_time();
+                m_animating = true;
             }
 
-            u64 elapsed = get_time() - start_time;
+            u64 elapsed = get_time() - m_start_time;
             if (elapsed >= duration) {
-                current_color = target_color;
-                animating = false;
-                return current_color;
+                m_current_color = m_target_color;
+                m_animating = false;
+                return m_current_color;
             }
 
             float delta = static_cast<float>(elapsed) / static_cast<float>(duration);
             delta = easing(delta);
-            current_color = {
-                start_color.r() + (target_color.r() - start_color.r()) * delta,
-                start_color.g() + (target_color.g() - start_color.g()) * delta,
-                start_color.b() + (target_color.b() - start_color.b()) * delta,
-                start_color.a() + (target_color.a() - start_color.a()) * delta
+            m_current_color = {
+                m_start_color.r() + (m_target_color.r() - m_start_color.r()) * delta,
+                m_start_color.g() + (m_target_color.g() - m_start_color.g()) * delta,
+                m_start_color.b() + (m_target_color.b() - m_start_color.b()) * delta,
+                m_start_color.a() + (m_target_color.a() - m_start_color.a()) * delta
             };
 
-            return current_color;
+            return m_current_color;
         }
 
-        public: template<typename _color>
-            requires ulx::expect<_color, color>
-        inline constexpr auto pressed(element& object, _color&& empty) -> void {
-            if (current_color == color::empty())
-                object.back(std::forward<_color>(empty));
+        public: template<typename t_empty_color>
+            requires ulx::expect<t_empty_color, color>
+        inline constexpr auto pressed(element& object, t_empty_color&& empty) noexcept -> void {
+            if (m_current_color == color::empty())
+                object.back(std::forward<t_empty_color>(empty));
         }
 
-        public: inline constexpr auto released(element& object, const color& empty) -> void {
-            if (current_color == empty)
+        public: inline constexpr auto released(element& object, const color& empty) noexcept -> void {
+            if (m_current_color == empty)
                 object.back(color::empty());
         }
 
-        public: template<typename _color>
-            requires ulx::expect<_color, color>
-        inline constexpr auto hovered(element& object, _color&& empty) -> void {
-            if (current_color == color::empty())
-                object.back(std::forward<_color>(empty));
+        public: template<typename t_empty_color>
+            requires ulx::expect<t_empty_color, color>
+        inline constexpr auto hovered(element& object, t_empty_color&& empty) noexcept -> void {
+            if (m_current_color == color::empty())
+                object.back(std::forward<t_empty_color>(empty));
         }
 
-        public: inline constexpr auto color() -> color& {
-            return current_color;
+        public: inline constexpr auto color() noexcept -> color& {
+            return m_current_color;
         }
 
-        private: inline constexpr u64 get_time() {
+        private: inline constexpr auto get_time() noexcept -> u64 {
             return ms_cast(steady::now().time_since_epoch()).count();
         }
     };
 
-    class clicked {
-        bool is_pressed = false;
-        element::event::pressed pressed_e;
-        element::event::released released_e;
-        element::event::hovered hovered_e;
-        element::event::mouse clicked_e;
+    class clicked final {
+        bool m_is_pressed = false;
+        element::event::pressed  m_pressed_event;
+        element::event::released m_released_event;
+        element::event::hovered  m_hovered_event;
+        element::event::mouse    m_clicked_event;
 
-        public: template<typename _event1, typename _event2, typename _event3, typename _event4>
-            requires ulx::expect<_event1, element::event::mouse> &&
-                     ulx::expect<_event2, element::event::pressed> &&
-                     ulx::expect<_event3, element::event::released> &&
-                     ulx::expect<_event4, element::event::hovered>
-        inline constexpr auto usefor(element& object, _event1&& clicked_event, 
-            _event2&& pressed_event = element::event::pressed(), 
-            _event3&& released_event = element::event::released(), 
-            _event4&& hovered_event = element::event::hovered()
-        ) -> void {
-            clicked_e = std::forward<_event1>(clicked_event);
-            pressed_e = std::forward<_event2>(pressed_event);
-            released_e = std::forward<_event3>(released_event);
-            hovered_e = std::forward<_event4>(hovered_event);
+        public: template<typename t_clicked_event, 
+                         typename t_pressed_event, 
+                         typename t_released_event, 
+                         typename t_hovered_event
+            > requires ulx::expect<t_clicked_event, element::event::mouse>     &&
+                       ulx::expect<t_pressed_event, element::event::pressed>   &&
+                       ulx::expect<t_released_event, element::event::released> &&
+                       ulx::expect<t_hovered_event, element::event::hovered>
+        inline constexpr auto usefor(element& object, 
+            t_clicked_event&& clicked_event, 
+            t_pressed_event&& pressed_event = element::event::pressed(), 
+            t_released_event&& released_event = element::event::released(), 
+            t_hovered_event&& hovered_event = element::event::hovered()
+        ) noexcept -> void {
+            m_clicked_event = std::forward<t_clicked_event>(clicked_event);
+            m_pressed_event = std::forward<t_pressed_event>(pressed_event);
+            m_released_event = std::forward<t_released_event>(released_event);
+            m_hovered_event = std::forward<t_hovered_event>(hovered_event);
             
             object.pressed([this](context& ctx, element& slf) {
                 pressed();
-                pressed_e(ctx, slf);
+                m_pressed_event(ctx, slf);
             }).released([this](context& ctx, element& slf) {
                 released();
-                released_e(ctx, slf);
+                m_released_event(ctx, slf);
             }).hovered([this](context& ctx, element& slf) {
-                hovered_e(ctx, slf);
-                if (hovered()) clicked_e(ctx, slf);
+                m_hovered_event(ctx, slf);
+                if (hovered()) m_clicked_event(ctx, slf);
             });
         }
 
-        public: inline constexpr auto pressed() -> void {
-            is_pressed = true;
+        public: inline constexpr auto pressed() noexcept -> void {
+            m_is_pressed = true;
         }
 
-        public: inline constexpr auto released() -> void {
-            is_pressed = false;
+        public: inline constexpr auto released() noexcept -> void {
+            m_is_pressed = false;
         }
 
-        public: inline constexpr auto hovered() -> bool {
-            if (is_pressed == true) {
-                is_pressed = false;
+        public: inline constexpr auto hovered() noexcept -> bool {
+            if (m_is_pressed == true) {
+                m_is_pressed = false;
                 return true;
             }
             return false;

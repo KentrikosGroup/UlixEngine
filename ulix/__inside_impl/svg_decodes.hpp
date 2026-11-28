@@ -5,8 +5,8 @@
 #include <ulix/__required_libraries/resvg/resvg.hpp>
 
 namespace ulx::sds {
-    inline static const resvg_options* get_options() {
-        static resvg_options* options = []{
+    inline static constexpr resvg_options* get_options() {
+        static resvg_options* options = []() constexpr noexcept {
             resvg_options* temp = resvg_options_create();
             log::uassert(temp != nullptr, "create svg options failed");
             resvg_options_load_system_fonts(temp);
@@ -16,7 +16,7 @@ namespace ulx::sds {
         return options;
     }
     
-    inline static constexpr auto generate(const path& image, u32 width, u32 height) -> pack<vec<u8>, u32, u32> {
+    inline static constexpr auto generate(const path& image, u32 width, u32 height) noexcept -> pack<vec<u8>, u32, u32> {
         pathstr file_path = image.str();
         resvg_render_tree* tree = nullptr;
         if (resvg_parse_tree_from_file(file_path.cstr(), get_options(), &tree) != RESVG_OK)

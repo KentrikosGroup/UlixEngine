@@ -3,13 +3,13 @@
 #include <ulix/__inside_impl/font_glyph_getter.hpp>
 
 namespace ulx {
-    class label: public element {
-        public: inline constexpr label() = default;
-        public: inline constexpr label(strvw id, const str& txt, const font& font = {}, const color& color = {255, 255, 255}) {
+    class label final: public element {
+        public: inline constexpr label() noexcept = default;
+        public: inline constexpr label(strvw id, const str& txt, const font& font = {}, const color& color = {255, 255, 255}) noexcept {
             auto metrics = fgg::compute_metrics(font);
             f32 height = wfn::logical(metrics.get<2>());
 
-            size({0, height});
+            size(0, height);
             align(alignleft | aligntop);
             box(horbox).pad(0);
 
@@ -29,7 +29,7 @@ namespace ulx {
                 }
 
                 auto c = element(glyph_str.cstr())
-                    .texture(glyph_str, font)
+                    .tex(glyph_str, font)
                     .size(ulx::size::autos())
                     .border(0).corner(0).back(color::empty());
                 c.data(color.to_vec4());

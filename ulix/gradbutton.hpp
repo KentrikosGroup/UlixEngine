@@ -1,7 +1,6 @@
 #pragma once
 #include <ulix/requires.hpp>
 #include <ulix/element.hpp>
-#include <ulix/log.hpp>
 #include <ulix/align.hpp>
 #include <ulix/cursor.hpp>
 #include <ulix/color.hpp>
@@ -20,9 +19,9 @@ namespace ulx {
 
         public: template<typename t_start_color>
             requires expect<t_start_color, color>
-        inline constexpr gradbutton(strvw id, t_start_color&& start): 
+        inline constexpr gradbutton(strvw id, t_start_color&& start):
             m_id(id),
-            m_grad_back(std::forward<t_start_color>(start)), 
+            m_grad_back(std::forward<t_start_color>(start)),
             m_empty(std::forward<t_start_color>(start)) {}
 
         public: template<typename t_clicked_event, typename _pressed_color, typename _hovered_color>

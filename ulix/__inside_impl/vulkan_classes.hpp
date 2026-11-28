@@ -9,23 +9,23 @@
 #include <ulix/__inside_impl/log_utils.hpp>
 
 namespace ulx::vkc {
-    struct queue_family_indices {
+    struct queue_family_indices final {
         opt<u32> graphics_queue_family_index;
         opt<u32> present_queue_family_index;
 
-        inline auto is_complete() const -> bool {
+        inline constexpr auto is_complete() const noexcept -> bool {
             return graphics_queue_family_index.has_value() &&
                     present_queue_family_index.has_value();
         }
     };
 
-    struct swapchain_support_details {
+    struct swapchain_support_details final {
         VkSurfaceCapabilitiesKHR surface_capabilities;
         vec<VkSurfaceFormatKHR> surface_formats;
         vec<VkPresentModeKHR> present_modes;
 
-        swapchain_support_details() = default;
-        swapchain_support_details(VkPhysicalDevice device, VkSurfaceKHR window_surface) {
+        inline constexpr swapchain_support_details() noexcept = default;
+        inline constexpr swapchain_support_details(VkPhysicalDevice device, VkSurfaceKHR window_surface) noexcept {
             vkGetPhysicalDeviceSurfaceCapabilitiesKHR(device, window_surface, &surface_capabilities);
 
             u32 surface_format_count = 0;
@@ -43,13 +43,13 @@ namespace ulx::vkc {
             }
         }
 
-        inline auto is_adequate() -> bool {
+        inline constexpr auto is_adequate() noexcept -> bool {
             return !surface_formats.empty() &&
                     !present_modes.empty();
         }
     };
 
-    struct physical_device_info {
+    struct physical_device_info final {
         VkPhysicalDeviceProperties properties;
         VkPhysicalDeviceMemoryProperties memory_properties;
         VkPhysicalDeviceFeatures features;
@@ -57,8 +57,8 @@ namespace ulx::vkc {
         swapchain_support_details swapchain_details;
         bool extension_support;
 
-        physical_device_info() = default;
-        physical_device_info(VkPhysicalDevice device, VkSurfaceKHR surface) {
+        inline constexpr physical_device_info() = default;
+        inline constexpr physical_device_info(VkPhysicalDevice device, VkSurfaceKHR surface) noexcept {
             vkGetPhysicalDeviceProperties(device, &properties);
             vkGetPhysicalDeviceMemoryProperties(device, &memory_properties);
             vkGetPhysicalDeviceFeatures(device, &features);
@@ -83,7 +83,7 @@ namespace ulx::vkc {
             swapchain_details = swapchain_support_details(device, surface);
         }
 
-        inline auto get_unique_queue_family_indices() -> set<u32> {
+        inline constexpr auto get_unique_queue_family_indices() noexcept -> set<u32> {
             set<u32> unique_queue_family_indices = {
                 queue_family_indices.graphics_queue_family_index.value(),
                 queue_family_indices.present_queue_family_index.value()
@@ -92,11 +92,11 @@ namespace ulx::vkc {
             return unique_queue_family_indices;
         }
 
-        inline auto match_gpu_type(VkPhysicalDeviceType gpu_type) const -> bool {
+        inline constexpr auto match_gpu_type(VkPhysicalDeviceType gpu_type) const noexcept -> bool {
             return properties.deviceType == gpu_type;
         }
 
-        inline auto is_suitable() -> bool {
+        inline constexpr auto is_suitable() noexcept -> bool {
             return (
                  match_gpu_type(VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) ||
                  match_gpu_type(VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
@@ -107,7 +107,7 @@ namespace ulx::vkc {
                  features.samplerAnisotropy;
         }
 
-        inline auto check_extension_support(VkPhysicalDevice device) -> bool {
+        inline constexpr auto check_extension_support(VkPhysicalDevice device) noexcept -> bool {
             u32 extension_count = 0;
             vkEnumerateDeviceExtensionProperties(device, VK_NULL_HANDLE, &extension_count, VK_NULL_HANDLE);
             vec<VkExtensionProperties> available_extensions = vec<VkExtensionProperties>(extension_count);
@@ -121,24 +121,24 @@ namespace ulx::vkc {
         }
     };
 
-    struct device_queues {
+    struct device_queues final {
         VkQueue graphics_queue;
         VkQueue present_queue;
 
-        device_queues() = default;
-        device_queues(VkDevice logical_device, const physical_device_info& device_infos) {
+        inline constexpr device_queues() = default;
+        inline constexpr device_queues(VkDevice logical_device, const physical_device_info& device_infos) noexcept {
             vkGetDeviceQueue(logical_device, device_infos.queue_family_indices.graphics_queue_family_index.value(), 0, &graphics_queue);
             vkGetDeviceQueue(logical_device, device_infos.queue_family_indices.present_queue_family_index.value(), 0, &present_queue);
         }
     };
 
-    struct buffer {
+    struct buffer final {
         VkBuffer       m_buffer = VK_NULL_HANDLE;
         VkDeviceMemory m_memory;
         VkDeviceSize   m_size;
 
-        buffer() = default;
-        buffer(VkPhysicalDevice physical_device, VkDevice logical_device, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties): m_size(size) {
+        inline constexpr buffer() noexcept = default;
+        inline constexpr buffer(VkPhysicalDevice physical_device, VkDevice logical_device, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties) noexcept: m_size(size) {
             VkBufferCreateInfo buffer_create_info{};
             buffer_create_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
             buffer_create_info.size = size;
@@ -161,14 +161,14 @@ namespace ulx::vkc {
                 "bind buffer memory failed");
         }
 
-        inline constexpr auto map_memory(VkDevice device, const void* data, VkDeviceSize size) -> void {
+        inline constexpr auto map_memory(VkDevice device, const void* data, VkDeviceSize size) noexcept -> void {
             void* dst_data;
             vkMapMemory(device, m_memory, 0, size, 0, &dst_data);
                 memcpy(dst_data, data, static_cast<u64>(size));
             vkUnmapMemory(device, m_memory);
         }
 
-        inline constexpr auto copy_buffer_to(const buffer& buffer, VkDevice device, VkCommandPool command_pool, VkQueue graphics_queue, VkDeviceSize size) -> void {
+        inline constexpr auto copy_buffer_to(const buffer& buffer, VkDevice device, VkCommandPool command_pool, VkQueue graphics_queue, VkDeviceSize size) noexcept -> void {
             VkCommandBufferAllocateInfo command_buffer_allocate_info{};
             command_buffer_allocate_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
             command_buffer_allocate_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
@@ -200,12 +200,12 @@ namespace ulx::vkc {
             vkFreeCommandBuffers(device, command_pool, 1, &command_buffer);
         }
 
-        inline constexpr auto release(VkDevice device) -> void {
+        inline constexpr auto release(VkDevice device) noexcept -> void {
             vkDestroyBuffer(device, m_buffer, nullptr);
             vkFreeMemory(device, m_memory, nullptr);
         }
 
-        inline static auto find_memory_type(VkPhysicalDevice device, u32 type_filter, VkMemoryPropertyFlags properties) -> u32 {
+        inline static auto find_memory_type(VkPhysicalDevice device, u32 type_filter, VkMemoryPropertyFlags properties) noexcept -> u32 {
             VkPhysicalDeviceMemoryProperties physical_device_memory_properties;
             vkGetPhysicalDeviceMemoryProperties(device, &physical_device_memory_properties);
 
@@ -213,22 +213,20 @@ namespace ulx::vkc {
                 if ((type_filter & (1 << index)) && (physical_device_memory_properties.memoryTypes[index].propertyFlags & properties) == properties) {
                     return index;
                 }
-            }
-
-            log::uerror("find suitable memory type failed");
+            } log::uerror("find suitable memory type failed");
         }
 
-        inline constexpr auto valid() const -> bool {
+        inline constexpr auto valid() const noexcept -> bool {
             return m_buffer != VK_NULL_HANDLE;
         }
     };
 
-    struct image {
+    struct image final {
         VkImage m_image;
         VkImageView m_image_view;
 
-        inline image() = default;
-        inline auto release(VkDevice device) -> void {
+        inline constexpr image() noexcept = default;
+        inline constexpr auto release(VkDevice device) noexcept -> void {
             vkDestroyImageView(device, m_image_view, VK_NULL_HANDLE);
             vkDestroyImage(device, m_image, VK_NULL_HANDLE);
             m_image = VK_NULL_HANDLE;

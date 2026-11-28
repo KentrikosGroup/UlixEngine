@@ -26,7 +26,7 @@ namespace ulx::pds {
         std::unique_ptr<wuffs_webp__decoder>
     >;
 
-    inline static auto decode(const path& image) -> pack<vec<u8>, u32, u32> {
+    inline static constexpr auto decode(const path& image) noexcept -> pack<vec<u8>, u32, u32> {
         if (!image.exists()) return { {4}, 1, 1 };
         pathstr file = image.str();
         

@@ -11,7 +11,7 @@ namespace ulx::vks {
         shadelem
     };
 
-    struct vertex {
+    struct vertex final {
         vm::vec2 position;
         vm::vec4 color;
         ulx::f32 corner_radius;
@@ -24,7 +24,7 @@ namespace ulx::vks {
         ulx::u8 elemtype;
         vm::vec4 data;
 
-        inline static auto get_binding_description() -> VkVertexInputBindingDescription {
+        inline static constexpr auto get_binding_description() noexcept -> VkVertexInputBindingDescription {
             VkVertexInputBindingDescription binding_description{};
             binding_description.binding = 0;
             binding_description.stride = sizeof(vertex);
@@ -34,8 +34,7 @@ namespace ulx::vks {
         }
 
         inline static ulx::u32 location = 0;
-        template<typename M>
-        inline static auto attrdesc(VkFormat format, M vertex::*member) -> VkVertexInputAttributeDescription {
+        template<typename M> inline static constexpr auto attrdesc(VkFormat format, M vertex::*member) noexcept -> VkVertexInputAttributeDescription {
             VkVertexInputAttributeDescription vertex_input_attribute_description{};
             vertex_input_attribute_description.location = location;
             vertex_input_attribute_description.binding = 0;
@@ -46,7 +45,7 @@ namespace ulx::vks {
             return vertex_input_attribute_description;
         }
 
-        inline static auto get_attribute_descriptions() -> ulx::vec<VkVertexInputAttributeDescription> {
+        inline static constexpr auto get_attribute_descriptions() noexcept -> ulx::vec<VkVertexInputAttributeDescription> {
             ulx::vec<VkVertexInputAttributeDescription> attribute_descriptions = {
                 attrdesc(VK_FORMAT_R32G32_SFLOAT, &vertex::position),
                 attrdesc(VK_FORMAT_R32G32B32A32_SFLOAT, &vertex::color),
@@ -65,7 +64,7 @@ namespace ulx::vks {
         }
     };
 
-    struct pushconstant {
+    struct pushconstant final {
         vm::mat4 projection;
     };
 }

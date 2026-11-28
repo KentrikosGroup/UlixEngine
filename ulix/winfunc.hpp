@@ -3,7 +3,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <ulix/types.hpp>
-#include <ulix/log.hpp>
+#include <ulix/__inside_impl/log_utils.hpp>
 
 namespace ulx::wfn {
     inline UINT screen_physical_width() {
@@ -26,9 +26,9 @@ namespace ulx::wfn {
         return devmode.dmPelsHeight;
     }
 
-    inline static auto __init = []() -> std::nullptr_t {
-        ulx::log::expect(SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2), 
-            "failed to set DPI awareness, error code: {}", GetLastError());
+    inline static auto init_dpiaware = []() -> std::nullptr_t {
+        log::uassert_we(SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) == true, 
+            "failed to set DPI awareness");
         return nullptr;
     }();
     

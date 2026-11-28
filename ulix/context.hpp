@@ -26,7 +26,7 @@ inline constexpr auto ulx::context::update_push_constant() noexcept -> void {
 }
 
 inline constexpr auto ulx::context::update_texture_images(ulx::size& siz, const element& elem, u32& texture_index, u8& elemtype) noexcept -> ats::uv {
-    auto& texture_variant = elem.get_texture();
+    auto& texture_variant = elem.get_tex();
     ats::uv resuv = {{0, 0}, {1, 1}};
     std::visit([&](auto&& arg) constexpr noexcept {
         using T = std::decay_t<decltype(arg)>;
@@ -43,7 +43,7 @@ inline constexpr auto ulx::context::update_texture_images(ulx::size& siz, const 
             } else {
                 auto pm = pixmap(arg);
                 ats::idx idx;
-                if (elem.is_staging_texture()) idx = ats::push_staging_pixmap(m_texture_image_pixmaps,
+                if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_image_pixmaps,
                     m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
                 else idx = ats::push_pixmap(m_texture_image_pixmaps, m_atlas_index,
                     m_atlas_x, m_atlas_y, m_atlas_height, pm);
@@ -73,7 +73,7 @@ inline constexpr auto ulx::context::update_texture_images(ulx::size& siz, const 
 
                 auto pm = pixmap(vecarg.get<0>(), { physical_width, physical_height });
                 ats::idx idx;
-                if (elem.is_staging_texture()) idx = ats::push_staging_pixmap(m_texture_image_pixmaps,
+                if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_image_pixmaps,
                     m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
                 else idx = ats::push_pixmap(m_texture_image_pixmaps, m_atlas_index,
                     m_atlas_x, m_atlas_y, m_atlas_height, pm);
@@ -101,7 +101,7 @@ inline constexpr auto ulx::context::update_texture_images(ulx::size& siz, const 
                 auto pm = pixmap(vecarg.get<0>(), font);
 
                 ats::idx idx;
-                if (elem.is_staging_texture()) idx = ats::push_staging_pixmap(m_texture_image_pixmaps,
+                if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_image_pixmaps,
                     m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
                 else idx = ats::push_pixmap(m_texture_image_pixmaps, m_atlas_index,
                     m_atlas_x, m_atlas_y, m_atlas_height, pm);
@@ -126,7 +126,7 @@ inline constexpr auto ulx::context::push_element(
     u32& render_index, u32 texture_index,
     ats::uv& uv, u8 elemtype
 ) noexcept -> void {
-    auto& background_color = elem.get_background_color();
+    auto& background_color = elem.get_back_color();
     auto& border_color = elem.get_border_color();
     f32 corner_radius = wfn::physical(elem.get_corner_radius());
     f32 border_width = wfn::physical(elem.get_border_width());
@@ -253,23 +253,23 @@ inline constexpr auto ulx::context::push_elements(
 
             vec<element> shadows = elem.get_shadows();
             for (auto& shadow : shadows)
-                shadow.size({siz.w() + shadow.get_border_width()*2, siz.h() + shadow.get_border_width()*2});
+                shadow.size(siz.w() + shadow.get_border_width()*2, siz.h() + shadow.get_border_width()*2);
 
             f32 x_offset = 0; f32 y_offset = 0;
             push_elements(shadows, render_index, siz, pos,
-                elem.get_layout(), elem.get_padding(),
-                x_offset, y_offset, elem.get_alignment(),
+                elem.get_layout(), elem.get_pad(),
+                x_offset, y_offset, elem.get_align(),
                 cursor_pt, pt_hwnd, left_mouse_state
             );
 
             push_element(elem, siz, pos, render_index, texture_index, uv, elemtype);
         }
 
-        vec<element> child_elements = elem.get_objects();
+        vec<element> child_elements = elem.get_children();
         f32 x_offset = 0; f32 y_offset = 0;
         push_elements(child_elements, render_index, siz, pos,
-            elem.get_layout(), elem.get_padding(),
-            x_offset, y_offset, elem.get_alignment(),
+            elem.get_layout(), elem.get_pad(),
+            x_offset, y_offset, elem.get_align(),
             cursor_pt, pt_hwnd, left_mouse_state
         );
     }
@@ -290,7 +290,7 @@ inline constexpr auto ulx::context::update_scene_objects() noexcept -> void {
     m_cursor = resetcur;
     f32 x_offset = 0, y_offset = 0;
     push_elements(objects, render_index, {wfn::logical(m_mainwin_width), wfn::logical(m_mainwin_height)},
-        {0, 0}, m_scene.get_layout(), m_scene.get_padding(), x_offset, y_offset, m_scene.get_alignment(),
+        {0, 0}, m_scene.get_layout(), m_scene.get_pad(), x_offset, y_offset, m_scene.get_align(),
         cursor_pt, pt_hwnd, left_mouse_state
     );
 
@@ -477,7 +477,7 @@ inline constexpr auto ulx::context::debug_callback(VkDebugUtilsMessageSeverityFl
 }
 
 inline constexpr auto ulx::context::create_window(const wininfo& window_info, const appinfo& app_info) noexcept -> void {
-    stablestr<> window_title = window_info.get_window_title();
+    stablestr<> window_title = window_info.get_title();
     stablestr<> window_class_name = window_title.copy() + "_WindowClass";
     wstr window_wide_class_name = wstr(window_class_name.begin(), window_class_name.end());
     wstr window_wide_title = wstr(window_title.begin(), window_title.end());
@@ -485,11 +485,11 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
     pathstr icon_file_path_str = icon_file_path.str();
     wstr window_wide_icon = wstr(icon_file_path_str.begin(), icon_file_path_str.end());
 
-    ulx::size window_size = window_info.get_initial_window_size();
-    point window_pos = window_info.get_initial_window_pos();
+    ulx::size window_size = window_info.get_size();
+    point window_pos = window_info.get_pos();
 
-    m_mainwin_minsize = window_info.get_min_window_size();
-    m_mainwin_maxsize = window_info.get_max_window_size();
+    m_mainwin_minsize = window_info.get_minsize();
+    m_mainwin_maxsize = window_info.get_maxsize();
     if (window_size.w() < m_mainwin_minsize.w()) window_size = {m_mainwin_minsize.w(), window_size.h()};
     if (window_size.h() < m_mainwin_minsize.h()) window_size = {window_size.w(), m_mainwin_minsize.h()};
     if (window_size.w() > m_mainwin_maxsize.w()) window_size = {m_mainwin_maxsize.w(), window_size.h()};
@@ -505,14 +505,14 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
 
     DWORD window_style = WS_OVERLAPPED | WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
 
-    if (window_info.get_window_attrs() & titledattr) {
+    if (window_info.get_attrs() & titledattr) {
         m_mainwin_titled = true;
-    } else if (!(window_info.get_window_attrs() & borderedattr)) {
+    } else if (!(window_info.get_attrs() & borderedattr)) {
         window_style &= ~WS_BORDER;
         m_mainwin_resizable = false;
     }
 
-    if (window_info.get_window_attrs() & resizableattr) {
+    if (window_info.get_attrs() & resizableattr) {
         m_mainwin_resizable = true;
     } else {
         window_style &= ~WS_THICKFRAME;
@@ -552,10 +552,10 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
     RECT rect; GetClientRect(m_mainwin, &rect);
     m_mainwin_width = rect.right - rect.left;
     m_mainwin_height = rect.bottom - rect.top;
-    m_vtitlebar_height = wfn::physical(window_info.get_titlebar_height());
-    m_vclosebtn_width = wfn::physical(window_info.get_close_button_width());
-    m_vminbtn_width = wfn::physical(window_info.get_min_button_width());
-    m_vmaxbtn_width = wfn::physical(window_info.get_max_button_width());
+    m_vtitlebar_height = wfn::physical(window_info.get_vtitlebar_h());
+    m_vclosebtn_width = wfn::physical(window_info.get_closebtn_w());
+    m_vminbtn_width = wfn::physical(window_info.get_minbtn_w());
+    m_vmaxbtn_width = wfn::physical(window_info.get_maxbtn_w());
 }
 
 inline constexpr ulx::context::context(const appinfo& application_info, const wininfo& window_info, const renderinfo& render_info) noexcept {
@@ -1884,7 +1884,7 @@ inline constexpr auto ulx::context::create_shared_image() noexcept -> void {
 }
 
 inline constexpr auto ulx::context::create_vulkan_objects(const appinfo& application_info, const renderinfo& render_info) noexcept -> void {
-    m_rendercallback = render_info.get_render_callback();
+    m_rendercallback = render_info.get_render_cb();
     m_appid = application_info.get_appid();
 
     create_vulkan_instance();

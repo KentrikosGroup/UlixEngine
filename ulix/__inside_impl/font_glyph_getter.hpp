@@ -1,5 +1,4 @@
 #pragma once
-#include <ulix/log.hpp>
 #include <ulix/types.hpp>
 #include <ulix/font.hpp>
 #include <ulix/pack.hpp>
