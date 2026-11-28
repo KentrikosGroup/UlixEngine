@@ -1,15 +1,14 @@
 #pragma once
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
-#include <ulix/types.hpp>
-#include <format>
-#include <print>
 #include <windows.h>
 #include <vulkan/vulkan.h>
+#include <ulix/types.hpp>
+#include <ulix/stablestr.hpp>
+#include <ulix/rtprints.hpp>
 
-#ifndef ULIXRELEASE
 namespace ulx::log {
-    inline static constexpr ulx::strvw strvkrs(VkResult result) {
+    inline static constexpr strvw strvkrs(VkResult result) noexcept {
         switch (result) {
             case VK_ERROR_NOT_PERMITTED: return "VK_ERROR_NOT_PERMITTED";
             case VK_SUCCESS: return "VK_SUCCESS";
@@ -64,34 +63,48 @@ namespace ulx::log {
             case VK_RESULT_MAX_ENUM: return "VK_RESULT_MAX_ENUM";
         }
     }
-    
-    template<typename... t_args>
-    [[noreturn]] inline static auto uerror(strvw info, t_args&&... args) {
-        auto fmted = std::vformat(info, std::make_format_args(args...));
-        std::println("ulix error: {}", fmted);
-        ExitProcess(-1);
-    }
-    
-    template<typename... t_args>
-    inline static auto uassert(bool condition, strvw info, t_args&&... args) {
-        if (!condition) uerror(info, args...); 
-    }
-
-    template<typename... t_args>
-    inline static auto uwarn(strvw info, t_args&&... args) {
-        auto fmted = std::vformat(info, std::make_format_args(args...));
-        std::println("ulix warning: {}", fmted);
-    }
 }
+
+#ifndef ulx_opt_nologs
+    namespace ulx::log {
+        template<typename... t_args>
+        [[noreturn]] inline static constexpr auto uerror(strvw fmt, const t_args&... args) noexcept -> void {
+            rtprintln("ulix error: {}", rtformat(fmt, args...));
+            ExitProcess(-1);
+        }
+    
+        template<typename... t_args>
+        inline static constexpr auto uassert(bool condition, strvw info, t_args&&... args) noexcept -> void {
+            if (!condition) uerror(info, args...);
+        }
+    
+        template<typename... t_args>
+        inline static constexpr auto uwarn(strvw fmt, t_args&&... args) noexcept -> void {
+            rtprintln("ulix warning: {}", rtformat(fmt, args...));
+        }
+    }
 #else
-namespace ulx::log {
-    template<typename... t_args>
-    [[noreturn]] inline static auto uerror(strvw info, t_args&&... args) { }
-    
-    template<typename... t_args>
-    inline static auto uassert(bool condition, strvw info, t_args&&... args) { }
-
-    template<typename... t_args>
-    inline static auto uwarn(strvw info, t_args&&... args) { }
-}
+    #ifndef ulx_opt_noassert
+        namespace ulx::log {
+            template<typename... t_args>
+            [[noreturn]] inline static constexpr auto uerror(strvw fmt, const t_args&... args) noexcept -> void { ExitProcess(-1); }
+        
+            template<typename... t_args>
+            inline static constexpr auto uassert(bool condition, strvw info, t_args&&... args) noexcept -> void { if (!condition) ExitProcess(-1); }
+        
+            template<typename... t_args>
+            inline static constexpr auto uwarn(strvw fmt, t_args&&... args) noexcept -> void { }
+        }
+    #else
+        namespace ulx::log {
+            template<typename... t_args>
+            [[noreturn]] inline static constexpr auto uerror(strvw fmt, const t_args&... args) noexcept -> void { ExitProcess(-1); }
+        
+            template<typename... t_args>
+            inline static constexpr auto uassert(bool condition, strvw info, t_args&&... args) noexcept -> void { }
+        
+            template<typename... t_args>
+            inline static constexpr auto uwarn(strvw fmt, t_args&&... args) noexcept -> void { }
+        }
+    #endif
 #endif
