@@ -43,19 +43,19 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                     idx = it->second;
                 else {
                     auto pm = pixmap(arg);
-                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_pixmaps,
+                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_tex_pixmaps,
                         m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
-                    else idx = ats::push_pixmap(m_texture_pixmaps, m_atlas_index,
+                    else idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
                         m_atlas_x, m_atlas_y, m_atlas_height, pm);
-    
+
                     m_bitmap_cache[arg] = idx;
                     m_texture_pushtag = true;
-                    m_pending_indices.push_back(idx.get<0>());
+                    m_pending_indices.insert(idx.get<0>());
                 }
             } else if constexpr (std::same_as<T, element::texture::vector>) {
                 elemtype = vks::svgelem;
                 auto it = m_vector_cache.find(arg);
-                if (it != m_vector_cache.end()) 
+                if (it != m_vector_cache.end())
                     idx = it->second;
                 else {
                     element::texture::vector vecarg = arg;
@@ -63,39 +63,39 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                     f32 height = vecarg.get<1>().h();
                     f32 physical_width = wfn::physical(width);
                     f32 physical_height = wfn::physical(height);
-    
+
                     auto pm = pixmap(vecarg.get<0>(), { physical_width, physical_height });
-                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_pixmaps,
+                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_tex_pixmaps,
                         m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
-                    else idx = ats::push_pixmap(m_texture_pixmaps, m_atlas_index,
+                    else idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
                         m_atlas_x, m_atlas_y, m_atlas_height, pm);
-    
+
                     m_vector_cache[arg] = idx;
                     m_texture_pushtag = true;
-                    m_pending_indices.push_back(idx.get<0>());
+                    m_pending_indices.insert(idx.get<0>());
                 }
             } else if constexpr (std::same_as<T, element::texture::text>) {
                 elemtype = vks::charelem;
                 auto it = m_font_cache.find(arg);
-                if (it != m_font_cache.end()) 
+                if (it != m_font_cache.end())
                     idx = it->second;
                 else {
                     element::texture::text vecarg = arg;
                     font font = vecarg.get<1>();
                     font.size(wfn::physical(font.get_size()));
                     auto pm = pixmap(vecarg.get<0>(), font);
-    
-                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_pixmaps,
+
+                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_tex_pixmaps,
                         m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
-                    else idx = ats::push_pixmap(m_texture_pixmaps, m_atlas_index,
+                    else idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
                         m_atlas_x, m_atlas_y, m_atlas_height, pm);
-    
+
                     m_font_cache[arg] = idx;
                     m_texture_pushtag = true;
-                    m_pending_indices.push_back(idx.get<0>());
+                    m_pending_indices.insert(idx.get<0>());
                 }
             }
-            
+
             texture_index = idx.get<0>();
             resuv = idx.get<1>();
 
@@ -283,7 +283,7 @@ inline constexpr auto ulx::context::update_scene_objects() noexcept -> void {
         cursor_pt, pt_hwnd, left_mouse_state
     );
 
-    if (m_texture_pushtag) push_textures();
+    if (m_texture_pushtag) update_textures();
 }
 
 inline constexpr auto ulx::context::set_tick(const tickcallback& callback, u64 delay) noexcept -> void {
@@ -1008,9 +1008,9 @@ inline constexpr auto ulx::context::create_sync_objects() noexcept -> void {
 inline constexpr auto ulx::context::create_texture_buffer() noexcept -> void {
     VkDeviceSize texture_size = create_textures() * 1.5;
 
-    m_texture_size = texture_size;
-    m_texture_buffer = vkc::buffer(
-        m_physical_device, m_device, m_texture_size,
+    m_texsize = texture_size;
+    m_texbuf = vkc::buffer(
+        m_physical_device, m_device, m_texsize,
         VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
     );
@@ -1240,7 +1240,7 @@ inline constexpr auto ulx::context::update_descsets() noexcept -> void {
 
 inline constexpr auto ulx::context::map_textures() noexcept -> void {
     VkDeviceSize staging_total_size = 0;
-    for (auto& pixmap : m_texture_pixmaps)
+    for (auto& pixmap : m_tex_pixmaps)
         staging_total_size += pixmap.pixel_size();
 
     VkMemoryAllocateInfo texmem_allocinfo{};
@@ -1258,20 +1258,20 @@ inline constexpr auto ulx::context::map_textures() noexcept -> void {
     }
 
     void* mapped; VkDeviceSize staging_offset = 0;
-    vkMapMemory(m_device, m_texture_buffer.m_memory, 0, staging_total_size, 0, &mapped);
+    vkMapMemory(m_device, m_texbuf.m_memory, 0, staging_total_size, 0, &mapped);
     VkCommandBuffer single_time_command_buffer = vka::start_single_time_command_buffer(m_device, m_command_pool);
-    for (u64 i = 0; i < m_texture_pixmaps.size(); i++) {
+    for (u64 i = 0; i < m_tex_pixmaps.size(); i++) {
         auto& tex = m_textures[i];
 
-        pixmap pixmap = m_texture_pixmaps[i];
+        pixmap pixmap = m_tex_pixmaps[i];
         memcpy(reinterpret_cast<char*>(mapped) + staging_offset, pixmap.pixels().data(), pixmap.pixel_size());
         vka::transition_image_layout(m_device, single_time_command_buffer, tex.m_image, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-        vka::copy_buffer_to_image(m_device, m_texture_buffer.m_buffer, single_time_command_buffer, tex.m_image, pixmap.w(), pixmap.h(), staging_offset);
+        vka::copy_buffer_to_image(m_device, m_texbuf.m_buffer, single_time_command_buffer, tex.m_image, pixmap.w(), pixmap.h(), staging_offset);
         vka::transition_image_layout(m_device, single_time_command_buffer, tex.m_image, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         staging_offset += pixmap.pixel_size();
     }
     vka::end_single_time_command_buffer(m_device, m_device_queues.graphics_queue, m_command_pool, single_time_command_buffer);
-    vkUnmapMemory(m_device, m_texture_buffer.m_memory);
+    vkUnmapMemory(m_device, m_texbuf.m_memory);
 }
 
 inline constexpr auto ulx::context::create_texture_views() noexcept -> void {
@@ -1319,49 +1319,119 @@ inline constexpr auto ulx::context::push_textures() noexcept -> void {
 inline constexpr auto ulx::context::update_textures() noexcept -> void {
     m_texture_pushtag = false;
 
+    u64 old_texcount = m_textures.size();
+    m_textures.resize(m_tex_pixmaps.size());
     for (u64 idx : m_pending_indices) {
         auto& tex = m_textures[idx];
         tex.release(m_device);
-
-        VkDeviceSize texture_total_size = 0;
-        for (auto& pixmap : m_texture_pixmaps)
-            texture_total_size += pixmap.pixel_size();
-    
-        if (m_texture_size >= texture_total_size) {
-            create_textures();
-            return;
-        }
-    
-        m_texture_buffer.release(m_device);
-        create_texture_buffer();
+        create_texture(idx);
     }
-    
-    recreate_texture_buffer();
-    map_textures();
-    create_texture_views();
 
-    vkDestroyDescriptorPool(m_device, m_descriptor_pool, nullptr);
-    create_descriptor_pools();
+    VkDeviceSize tex_pixsize = 0;
+    for (auto& pixmap : m_tex_pixmaps)
+        tex_pixsize += pixmap.pixel_size();
+    if (m_texsize < tex_pixsize) {
+        m_texbuf.release(m_device);
+
+        VkDeviceSize tex_reqsize = 0;
+        VkMemoryRequirements texmem_reqs;
+        for (auto& tex : m_textures) {
+            vkGetImageMemoryRequirements(m_device, tex.m_image, &texmem_reqs);
+            tex_reqsize += texmem_reqs.size;
+        }
+
+        m_texsize = tex_reqsize *= 1.5;
+        m_texbuf = vkc::buffer(m_physical_device, m_device, m_texsize,
+            VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    }
+
+
+
+
+
+
+
+
+    VkMemoryRequirements texmem_reqs;
+    VkMemoryAllocateInfo texmem_allocinfo { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+    for (u64 idx : m_pending_indices) {
+        auto& tex = m_textures[idx];
+
+        vkGetImageMemoryRequirements(m_device, tex.m_image, &texmem_reqs);
+        texmem_allocinfo.allocationSize = texmem_reqs.size;
+        texmem_allocinfo.memoryTypeIndex = vka::find_memory_type(
+            m_physical_device, texmem_reqs.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        log::uassert_vkrs(vkAllocateMemory(m_device, &texmem_allocinfo, nullptr, &tex.m_memory),
+            "allocate texture memory failed");
+        vkBindImageMemory(m_device, tex.m_image, tex.m_memory, 0);
+    }
+
+    void* mapped; VkDeviceSize staging_offset = 0;
+    vkMapMemory(m_device, m_texbuf.m_memory, 0, tex_pixsize, 0, &mapped);
+    VkCommandBuffer single_time_command_buffer = vka::start_single_time_command_buffer(m_device, m_command_pool);
+    for (auto i : m_pending_indices) {
+        auto& pixmap = m_tex_pixmaps[i];
+        memcpy(reinterpret_cast<char*>(mapped) + staging_offset, pixmap.pixels().data(), pixmap.pixel_size());
+        staging_offset += pixmap.pixel_size();
+    } for (auto i : m_pending_indices) {
+        auto& tex = m_textures[i];
+        vka::transition_image_layout(m_device, single_time_command_buffer, tex.m_image,
+            VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    }
+
+    staging_offset = 0;
+    for (auto i : m_pending_indices) {
+        auto& tex = m_textures[i];
+        auto& pixmap = m_tex_pixmaps[i];
+        vka::copy_buffer_to_image(m_device, m_texbuf.m_buffer, single_time_command_buffer,
+            tex.m_image, pixmap.w(), pixmap.h(), staging_offset);
+        staging_offset += pixmap.pixel_size();
+    } for (auto i : m_pending_indices) {
+        auto& tex = m_textures[i];
+        vka::transition_image_layout(m_device, single_time_command_buffer, tex.m_image,
+            VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    } vka::end_single_time_command_buffer(m_device, m_device_queues.graphics_queue, m_command_pool,
+        single_time_command_buffer);
+    vkUnmapMemory(m_device, m_texbuf.m_memory);
+
+
+
+
+
+
+
+
+
+    for (u64 idx : m_pending_indices) {
+        auto& tex = m_textures[idx];
+        tex.m_view = vka::create_image_view(m_device, tex.m_image, VK_FORMAT_R8G8B8A8_UNORM);
+    }
+
+    if (old_texcount != m_textures.size()) {
+        vkDestroyDescriptorPool(m_device, m_descriptor_pool, nullptr);
+        create_descriptor_pools();
+    } else update_descsets();
 }
 
 inline constexpr auto ulx::context::recreate_texture_buffer() noexcept -> void {
     VkDeviceSize texture_total_size = 0;
-    for (auto& pixmap : m_texture_pixmaps)
+    for (auto& pixmap : m_tex_pixmaps)
         texture_total_size += pixmap.pixel_size();
 
-    if (m_texture_size >= texture_total_size) {
+    if (m_texsize >= texture_total_size) {
         create_textures();
         return;
     }
 
-    m_texture_buffer.release(m_device);
+    m_texbuf.release(m_device);
     create_texture_buffer();
 }
 
 inline constexpr auto ulx::context::create_texture(u64 i) noexcept -> void {
     auto& tex = m_textures[i];
-    pixmap pixmap = m_texture_pixmaps[i];
-    
+    pixmap pixmap = m_tex_pixmaps[i];
+
     VkImageCreateInfo teximg_ci{};
     teximg_ci.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     teximg_ci.imageType = VK_IMAGE_TYPE_2D;
@@ -1383,8 +1453,8 @@ inline constexpr auto ulx::context::create_texture(u64 i) noexcept -> void {
 inline constexpr auto ulx::context::create_textures() noexcept -> VkDeviceSize {
     VkDeviceSize size = 0;
     VkMemoryRequirements texmem_reqs;
-    m_textures.resize(m_texture_pixmaps.size());
-    for (ulx::u64 i = 0; i < m_texture_pixmaps.size(); i++) {
+    m_textures.resize(m_tex_pixmaps.size());
+    for (ulx::u64 i = 0; i < m_tex_pixmaps.size(); i++) {
         create_texture(i);
         vkGetImageMemoryRequirements(m_device, m_textures[i].m_image, &texmem_reqs);
         size += texmem_reqs.size;
@@ -1396,7 +1466,7 @@ inline constexpr auto ulx::context::create_textures() noexcept -> VkDeviceSize {
 inline constexpr auto ulx::context::save_texture_caches() noexcept -> void {
     vec<std::future<void>> pending_save_tasks;
     u32 i = 0;
-    for (auto& pixmap : m_texture_pixmaps) {
+    for (auto& pixmap : m_tex_pixmaps) {
         if (i != 0 && (pixmap.w() != 2048 || pixmap.h() != 2048)) {
             i++;
             continue;
@@ -1417,7 +1487,7 @@ inline constexpr auto ulx::context::save_texture_caches() noexcept -> void {
     Value bitmap(kObjectType);
         for (auto& cache : m_bitmap_cache) {
             u32 idx = cache.second.get<0>();
-            pixmap& pm = m_texture_pixmaps[idx];
+            pixmap& pm = m_tex_pixmaps[idx];
             if (pm.w() != 2048 || pm.h() != 2048)
                 continue;
 
@@ -1440,7 +1510,7 @@ inline constexpr auto ulx::context::save_texture_caches() noexcept -> void {
     Value vector(kArrayType);
         for (auto& cache : m_vector_cache) {
             u32 idx = cache.second.get<0>();
-            pixmap& pm = m_texture_pixmaps[idx];
+            pixmap& pm = m_tex_pixmaps[idx];
             if (pm.w() != 2048 || pm.h() != 2048)
                 continue;
 
@@ -1469,7 +1539,7 @@ inline constexpr auto ulx::context::save_texture_caches() noexcept -> void {
     Value font_(kArrayType);
         for (auto& cache : m_font_cache) {
             u32 idx = cache.second.get<0>();
-            pixmap& pm = m_texture_pixmaps[idx];
+            pixmap& pm = m_tex_pixmaps[idx];
             if (pm.w() != 2048 || pm.h() != 2048)
                 continue;
 
@@ -1540,7 +1610,7 @@ inline constexpr auto ulx::context::read_cache() noexcept -> void {
            !doc.HasMember("system_dpi") || !doc["system_dpi"].IsUint() ||
             doc["system_dpi"] != wfn::system_dpi) {
 
-            m_texture_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
+            m_tex_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
             return;
         }
 
@@ -1607,10 +1677,10 @@ inline constexpr auto ulx::context::read_cache() noexcept -> void {
     }
 
     if (pending_read_tasks.empty()) {
-        m_texture_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
+        m_tex_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
         return;
     } for (auto& task : pending_read_tasks)
-        m_texture_pixmaps.push_back(task.get());
+        m_tex_pixmaps.push_back(task.get());
 }
 
 inline constexpr auto ulx::context::create_swapchain() noexcept -> void {
@@ -1808,7 +1878,7 @@ inline constexpr auto ulx::context::destroy_vulkan_objects() noexcept -> void {
     vkDestroyDescriptorSetLayout(m_device, m_descriptor_set_layout, VK_NULL_HANDLE);
     m_index_buffer.release(m_device);
     m_vertex_buffer.release(m_device);
-    m_texture_buffer.release(m_device);
+    m_texbuf.release(m_device);
     for (auto& fence : m_in_flight_fences)
         vkDestroyFence(m_device, fence, VK_NULL_HANDLE);
     vkDestroyCommandPool(m_device, m_command_pool, VK_NULL_HANDLE);

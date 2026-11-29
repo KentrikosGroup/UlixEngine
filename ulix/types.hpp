@@ -5,6 +5,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include <array>
@@ -55,6 +56,7 @@ namespace ulx {
     template<typename t_any, typename t_errany> using exped = std::expected<t_any, t_errany>;
     template<typename t_errany> using unexped = std::unexpected<t_errany>;
     using bytes = ulx::vec<u8>;
+    template<typename t_any> using uset = std::unordered_set<t_any>;
 
     // extension type alias
     template<typename t_keyany, typename t_valany> using hashmap = ska::flat_hash_map<t_keyany, t_valany>;

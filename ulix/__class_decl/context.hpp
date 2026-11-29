@@ -1,5 +1,4 @@
 #pragma once
-#include "vulkan/vulkan_core.h"
 #include <ulix/element.hpp>
 #include <ulix/pixmap.hpp>
 #include <ulix/appinfo.hpp>
@@ -18,6 +17,7 @@
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <wrl/client.h>
+#include <vulkan/vulkan_core.h>
 #undef GetObject
 
 namespace ulx {
@@ -32,7 +32,7 @@ namespace ulx {
             hashmap<element::texture::bitmap, ats::idx> m_bitmap_cache;
             hashmap<element::texture::vector, ats::idx> m_vector_cache;
             hashmap<element::texture::text, ats::idx>   m_font_cache;
-            vec<u64>                                    m_pending_indices;
+            uset<u64>                                   m_pending_indices;
 
             u32 m_atlas_x = 0,
                 m_atlas_y = 0;
@@ -161,14 +161,14 @@ namespace ulx {
             VkSampler                  m_texture_sampler;
             VkDeviceSize               m_vertex_size = 0,
                                        m_index_size = 0,
-                                       m_texture_size = 0;
+                                       m_texsize = 0;
             VkDescriptorPool           m_descriptor_pool;
             VkDeviceMemory             m_shared_memory      = VK_NULL_HANDLE;
             VkFramebuffer              m_shared_framebuffer = VK_NULL_HANDLE;
             HANDLE                     m_shared_handle      = nullptr;
 
 
-            vkc::buffer                m_texture_buffer,
+            vkc::buffer                m_texbuf,
                                        m_vertex_buffer,
                                        m_index_buffer;
             vkc::physical_device_info  m_physical_device_infos;
@@ -176,7 +176,7 @@ namespace ulx {
             vkc::image                 m_shared_image;
 
 
-            vec<pixmap>                m_texture_pixmaps;
+            vec<pixmap>                m_tex_pixmaps;
             vec<VkDescriptorSet>       m_descriptor_sets;
             vec<vkc::texture>          m_textures;
             vec<VkCommandBuffer>       m_command_buffers;
