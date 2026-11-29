@@ -150,14 +150,20 @@ inline auto ulx::context::push_element(
     ulx::size& uvsiz = uv.get<1>();
     f32 uvw = uvsiz.width(), uvh = uvsiz.height();
 
-    m_vertices.insert(m_vertices.end(), {
-        {top_right,    background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx + uvw, uvy + uvh}, texture_index},
-        {top_left,     background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx, uvy + uvh},       texture_index},
-        {bottom_left,  background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx, uvy},             texture_index},
-        {bottom_right, background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx + uvw, uvy},       texture_index}});
-    m_indices.insert(m_indices.end(), {
-        render_index, render_index + 1, render_index + 2,
-        render_index + 2, render_index + 3, render_index});
+    u32 old_vert_size = m_vertices.size();
+    m_vertices.resize(old_vert_size + 4);
+    m_vertices[old_vert_size] = {top_right,    background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx + uvw, uvy + uvh}, texture_index};
+    m_vertices[old_vert_size + 1] = {top_left,     background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx, uvy + uvh},       texture_index};
+    m_vertices[old_vert_size + 2] = {bottom_left,  background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx, uvy},             texture_index};
+    m_vertices[old_vert_size + 3] = {bottom_right, background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx + uvw, uvy},       texture_index};
+    u32 old_idx_size = m_indices.size();
+    m_indices.resize(old_idx_size + 6);
+    m_indices[old_idx_size] = render_index;
+    m_indices[old_idx_size + 1] = render_index + 1;
+    m_indices[old_idx_size + 2] = render_index + 2;
+    m_indices[old_idx_size + 3] = render_index + 2;
+    m_indices[old_idx_size + 4] = render_index + 3;
+    m_indices[old_idx_size + 5] = render_index;
     render_index += 4;
 }
 
@@ -272,6 +278,8 @@ inline auto ulx::context::update_scene_objects() -> void {
 
     u32 render_index = 0;
     m_vertices.clear(); m_indices.clear();
+    m_vertices.reserve(4096);
+    m_indices.reserve(6144);
     m_scene = m_rendercallback(*this);
     vec<element>& objects = m_scene.get_objects();
     m_background_color = m_scene.get_background_color();

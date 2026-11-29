@@ -47,7 +47,7 @@ namespace ulx {
             u32 m_staging_atlas_height = 0;
 
             constexpr auto save_texture_caches() noexcept -> void;
-            constexpr auto cleanup_released_images() noexcept -> void;
+            constexpr auto clear_released_images() noexcept -> void;
 
         // tick callback & configs
         public: using tickcallback = callback<void(context&, u64)>;

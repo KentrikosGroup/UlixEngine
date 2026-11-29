@@ -26,7 +26,7 @@ inline constexpr auto ulx::context::update_push_constant() noexcept -> void {
         -1.0f, 1.0f);
 }
 
-inline constexpr auto ulx::context::cleanup_released_images() noexcept -> void {
+inline constexpr auto ulx::context::clear_released_images() noexcept -> void {
     if (tim::pending_ids.empty()) return;
 
     for (u64 id : tim::pending_ids) {
