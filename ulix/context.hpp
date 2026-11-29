@@ -1239,9 +1239,9 @@ inline constexpr auto ulx::context::update_descsets() noexcept -> void {
 }
 
 inline constexpr auto ulx::context::map_textures() noexcept -> void {
-    VkDeviceSize staging_total_size = 0;
+    VkDeviceSize total_pixsize = 0;
     for (auto& pixmap : m_tex_pixmaps)
-        staging_total_size += pixmap.pixel_size();
+        total_pixsize += pixmap.pixel_size();
 
     VkMemoryAllocateInfo texmem_allocinfo{};
     texmem_allocinfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
@@ -1258,19 +1258,30 @@ inline constexpr auto ulx::context::map_textures() noexcept -> void {
     }
 
     void* mapped; VkDeviceSize staging_offset = 0;
-    vkMapMemory(m_device, m_texbuf.m_memory, 0, staging_total_size, 0, &mapped);
+    vkMapMemory(m_device, m_texbuf.m_memory, 0, total_pixsize, 0, &mapped);
     VkCommandBuffer single_time_command_buffer = vka::start_single_time_command_buffer(m_device, m_command_pool);
     for (u64 i = 0; i < m_tex_pixmaps.size(); i++) {
-        auto& tex = m_textures[i];
-
-        pixmap pixmap = m_tex_pixmaps[i];
+        auto& pixmap = m_tex_pixmaps[i];
         memcpy(reinterpret_cast<char*>(mapped) + staging_offset, pixmap.pixels().data(), pixmap.pixel_size());
-        vka::transition_image_layout(m_device, single_time_command_buffer, tex.m_image, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-        vka::copy_buffer_to_image(m_device, m_texbuf.m_buffer, single_time_command_buffer, tex.m_image, pixmap.w(), pixmap.h(), staging_offset);
-        vka::transition_image_layout(m_device, single_time_command_buffer, tex.m_image, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         staging_offset += pixmap.pixel_size();
+    } for (auto& tex : m_textures)
+        vka::transition_image_layout(m_device, single_time_command_buffer, tex.m_image,
+            VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+    staging_offset = 0;
+    for (u64 i = 0; i < m_tex_pixmaps.size(); i++) {
+        auto& tex = m_textures[i];
+        auto& pixmap = m_tex_pixmaps[i];
+        vka::copy_buffer_to_image(m_device, m_texbuf.m_buffer, single_time_command_buffer,
+            tex.m_image, pixmap.w(), pixmap.h(), staging_offset);
+        staging_offset += pixmap.pixel_size();
+    } for (auto& tex : m_textures) {
+        vka::transition_image_layout(m_device, single_time_command_buffer, tex.m_image,
+            VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     }
-    vka::end_single_time_command_buffer(m_device, m_device_queues.graphics_queue, m_command_pool, single_time_command_buffer);
+
+    vka::end_single_time_command_buffer(m_device, m_device_queues.graphics_queue, m_command_pool,
+        single_time_command_buffer);
     vkUnmapMemory(m_device, m_texbuf.m_memory);
 }
 
