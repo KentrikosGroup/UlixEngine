@@ -150,7 +150,7 @@ namespace ulx {
             VkInstance                 m_vulkan_instance;
             VkDebugUtilsMessengerEXT   m_debug_messenger = VK_NULL_HANDLE;
             VkPhysicalDevice           m_physical_device = VK_NULL_HANDLE;
-            VkDevice                   m_logical_device;
+            VkDevice                   m_device;
             VkSurfaceKHR               m_window_surface;
             VkRenderPass               m_render_pass;
             VkPipelineLayout           m_pipeline_layout;
@@ -215,7 +215,7 @@ namespace ulx {
             constexpr auto create_descriptor_set_layout() noexcept -> void;
             constexpr auto create_descriptor_pools() noexcept -> void;
             constexpr auto map_textures() noexcept -> void;
-            constexpr auto create_texture(u64 index) noexcept -> VkMemoryRequirements;
+            constexpr auto create_texture(u64 index) noexcept -> void;
             constexpr auto create_texture_views() noexcept -> void;
             constexpr auto create_texture_sampler() noexcept -> void;
             constexpr auto push_textures() noexcept -> void;
