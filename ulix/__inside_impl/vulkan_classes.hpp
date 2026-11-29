@@ -4,7 +4,7 @@
 #define VK_USE_PLATFORM_WIN32_KHR
 
 #include <windows.h>
-#include <vulkan/vulkan.h>
+#include <vulkan/vulkan_core.h>
 #include <ulix/types.hpp>
 #include <ulix/__inside_impl/log_utils.hpp>
 
@@ -223,14 +223,38 @@ namespace ulx::vkc {
 
     struct image final {
         VkImage m_image;
-        VkImageView m_image_view;
+        VkImageView m_view;
 
         inline constexpr image() noexcept = default;
         inline constexpr auto release(VkDevice device) noexcept -> void {
-            vkDestroyImageView(device, m_image_view, VK_NULL_HANDLE);
+            vkDestroyImageView(device, m_view, VK_NULL_HANDLE);
             vkDestroyImage(device, m_image, VK_NULL_HANDLE);
             m_image = VK_NULL_HANDLE;
-            m_image_view = VK_NULL_HANDLE;
+            m_view = VK_NULL_HANDLE;
+        }
+    };
+
+    struct texture final {
+        VkImage        m_image = VK_NULL_HANDLE;
+        VkImageView    m_view = VK_NULL_HANDLE;
+        VkDeviceMemory m_memory = VK_NULL_HANDLE;
+
+        inline constexpr texture() noexcept = default;
+        inline constexpr auto release(VkDevice device) noexcept -> void {
+            if (m_view != VK_NULL_HANDLE) {
+                vkDestroyImageView(device, m_view, VK_NULL_HANDLE);
+                m_view = VK_NULL_HANDLE;
+            }
+
+            if (m_image != VK_NULL_HANDLE) {
+                vkDestroyImage(device, m_image, VK_NULL_HANDLE);
+                m_image = VK_NULL_HANDLE;
+            }
+
+            if (m_memory != VK_NULL_HANDLE) {
+                vkFreeMemory(device, m_memory, VK_NULL_HANDLE);
+                m_memory = VK_NULL_HANDLE;
+            }
         }
     };
 }

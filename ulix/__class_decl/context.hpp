@@ -1,4 +1,5 @@
 #pragma once
+#include "vulkan/vulkan_core.h"
 #include <ulix/element.hpp>
 #include <ulix/pixmap.hpp>
 #include <ulix/appinfo.hpp>
@@ -23,11 +24,15 @@ namespace ulx {
     template<typename t_dxobj> using dxptr = Microsoft::WRL::ComPtr<t_dxobj>;
 
     class context final {
+        // constexpr members
+        inline static constexpr u32 m_max_frames = 2;
+        
         // texture caches
         private:
             hashmap<element::texture::bitmap, ats::idx> m_bitmap_cache;
             hashmap<element::texture::vector, ats::idx> m_vector_cache;
             hashmap<element::texture::text, ats::idx>   m_font_cache;
+            vec<u64>                                    m_pending_indices;
 
             u32 m_atlas_x = 0,
                 m_atlas_y = 0;
@@ -51,14 +56,14 @@ namespace ulx {
         // render callback & vulkan datas & scene datas
         public: using rendercallback = renderinfo::render_callback;
         private:
-            rendercallback m_rendercallback;
+            rendercallback m_render_cb;
 
             vec<vks::vertex>  m_vertices;
             vec<u32>          m_indices;
             vks::pushconstant m_pushconstant;
 
             scene m_scene;
-            color m_background_color;
+            color m_back_color;
             cursor m_cursor = cursor::resetcur;
 
             bool m_first = true,
@@ -152,9 +157,8 @@ namespace ulx {
             VkPipeline                 m_graphics_pipeline;
             VkCommandPool              m_command_pool;
             VkDescriptorSetLayout      m_descriptor_set_layout;
-            VkDeviceMemory             m_texture_image_memory;
-            VkSampler                  m_texture_image_sampler;
-            VkDescriptorUpdateTemplate m_descriptor_update_template = VK_NULL_HANDLE;
+            VkDeviceMemory             m_texture_memory;
+            VkSampler                  m_texture_sampler;
             VkDeviceSize               m_vertex_size = 0,
                                        m_index_size = 0,
                                        m_texture_size = 0;
@@ -172,21 +176,18 @@ namespace ulx {
             vkc::image                 m_shared_image;
 
 
-            vec<pixmap>                m_texture_image_pixmaps;
+            vec<pixmap>                m_texture_pixmaps;
             vec<VkDescriptorSet>       m_descriptor_sets;
-            vec<vkc::image>            m_texture_images;
+            vec<vkc::texture>          m_textures;
             vec<VkCommandBuffer>       m_command_buffers;
-            vec<VkSemaphore>           m_image_available_semaphores;
             vec<VkFence>               m_in_flight_fences;
-            vec<VkSemaphore>           m_render_finished_semaphores;
-            vec<vec<VkSemaphore>>      m_pending_semaphores;
-            vec<VkDescriptorImageInfo> m_descriptor_image_infos;
+            vec<VkDescriptorImageInfo> m_descimage_infos;
+            vec<VkWriteDescriptorSet>  m_descset_writes;
 
             path                       m_cache_path;
             stablestr<>                m_appid;
             bool                       m_texture_pushtag = true;
-            u32                        m_max_frames = 2,
-                                       m_current_frame = 0;
+            u32                        m_current_frame = 0;
 
             constexpr auto render_frame() noexcept -> void;
             constexpr auto create_vulkan_objects(const appinfo& application_info, const renderinfo& render_info) noexcept -> void;
@@ -213,23 +214,20 @@ namespace ulx {
             constexpr auto update_object_buffers() noexcept -> void;
             constexpr auto create_descriptor_set_layout() noexcept -> void;
             constexpr auto create_descriptor_pools() noexcept -> void;
-            constexpr auto map_texture_images() noexcept -> void;
-            constexpr auto create_texture_image(u64 index) noexcept -> VkMemoryRequirements;
-            constexpr auto create_texture_image_views() noexcept -> void;
-            constexpr auto create_texture_image_sampler() noexcept -> void;
-            constexpr auto push_texture_image(const pixmap& pixmap) noexcept -> void;
-            constexpr auto push_texture_images() noexcept -> void;
+            constexpr auto map_textures() noexcept -> void;
+            constexpr auto create_texture(u64 index) noexcept -> VkMemoryRequirements;
+            constexpr auto create_texture_views() noexcept -> void;
+            constexpr auto create_texture_sampler() noexcept -> void;
+            constexpr auto push_textures() noexcept -> void;
+            constexpr auto update_textures() noexcept -> void;
             constexpr auto recreate_texture_buffer() noexcept -> void;
-            constexpr auto create_texture_images() noexcept -> VkDeviceSize;
-            constexpr auto update_texture_images(ulx::size& siz, const element& object, u32& texture_index, u8& elemtype) noexcept -> ats::uv;
-            constexpr auto create_descriptor_update_template() noexcept -> void;
-            constexpr auto update_texture_descriptors() noexcept -> void;
-            constexpr auto create_render_finished_semaphores() noexcept -> void;
-            constexpr auto init_descriptor_image_infos() noexcept -> void;
+            constexpr auto create_textures() noexcept -> VkDeviceSize;
+            constexpr auto update_texture(ulx::size& siz, const element& object, u32& texture_index, u8& elemtype) noexcept -> ats::uv;
             constexpr auto create_shared_image() noexcept -> void;
             constexpr auto allocate_shared_image_memory() noexcept -> void;
             constexpr auto create_shared_image_view() noexcept -> void;
             constexpr auto create_shared_framebuffer() noexcept -> void;
+            constexpr auto update_descsets() noexcept -> void;
 
 
         // DXGI objects

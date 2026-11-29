@@ -5,6 +5,7 @@
 #define UNICODE
 
 #include <future>
+#include <vulkan/vulkan_core.h>
 #include <ulix/__class_decl/context.hpp>
 #include <ulix/__inside_impl/vulkan_classes.hpp>
 #include <ulix/__inside_impl/vulkan_shader_data_classes.hpp>
@@ -25,7 +26,7 @@ inline constexpr auto ulx::context::update_push_constant() noexcept -> void {
         -1.0f, 1.0f);
 }
 
-inline constexpr auto ulx::context::update_texture_images(ulx::size& siz, const element& elem, u32& texture_index, u8& elemtype) noexcept -> ats::uv {
+inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element& elem, u32& texture_index, u8& elemtype) noexcept -> ats::uv {
     auto& texture_variant = elem.get_tex();
     ats::uv resuv = {{0, 0}, {1, 1}};
     std::visit([&](auto&& arg) constexpr noexcept {
@@ -33,88 +34,75 @@ inline constexpr auto ulx::context::update_texture_images(ulx::size& siz, const 
         if constexpr (std::same_as<T, element::texture::none>) {
             texture_index = 0;
             elemtype = vks::pixmelem;
-        } else if constexpr (std::same_as<T, element::texture::bitmap>) {
-            elemtype = vks::pixmelem;
-            auto it = m_bitmap_cache.find(arg);
-            if (it != m_bitmap_cache.end()) {
-                ats::idx idx = it->second;
-                texture_index = idx.get<0>();
-                resuv = idx.get<1>();
-            } else {
-                auto pm = pixmap(arg);
-                ats::idx idx;
-                if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_image_pixmaps,
-                    m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
-                else idx = ats::push_pixmap(m_texture_image_pixmaps, m_atlas_index,
-                    m_atlas_x, m_atlas_y, m_atlas_height, pm);
-
-                texture_index = idx.get<0>();
-                resuv = idx.get<1>();
-                m_bitmap_cache[arg] = idx;
-                m_texture_pushtag = true;
+        } else {
+            ats::idx idx;
+            if constexpr (std::same_as<T, element::texture::bitmap>) {
+                elemtype = vks::pixmelem;
+                auto it = m_bitmap_cache.find(arg);
+                if (it != m_bitmap_cache.end())
+                    idx = it->second;
+                else {
+                    auto pm = pixmap(arg);
+                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_pixmaps,
+                        m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
+                    else idx = ats::push_pixmap(m_texture_pixmaps, m_atlas_index,
+                        m_atlas_x, m_atlas_y, m_atlas_height, pm);
+    
+                    m_bitmap_cache[arg] = idx;
+                    m_texture_pushtag = true;
+                    m_pending_indices.push_back(idx.get<0>());
+                }
+            } else if constexpr (std::same_as<T, element::texture::vector>) {
+                elemtype = vks::svgelem;
+                auto it = m_vector_cache.find(arg);
+                if (it != m_vector_cache.end()) 
+                    idx = it->second;
+                else {
+                    element::texture::vector vecarg = arg;
+                    f32 width = vecarg.get<1>().w();
+                    f32 height = vecarg.get<1>().h();
+                    f32 physical_width = wfn::physical(width);
+                    f32 physical_height = wfn::physical(height);
+    
+                    auto pm = pixmap(vecarg.get<0>(), { physical_width, physical_height });
+                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_pixmaps,
+                        m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
+                    else idx = ats::push_pixmap(m_texture_pixmaps, m_atlas_index,
+                        m_atlas_x, m_atlas_y, m_atlas_height, pm);
+    
+                    m_vector_cache[arg] = idx;
+                    m_texture_pushtag = true;
+                    m_pending_indices.push_back(idx.get<0>());
+                }
+            } else if constexpr (std::same_as<T, element::texture::text>) {
+                elemtype = vks::charelem;
+                auto it = m_font_cache.find(arg);
+                if (it != m_font_cache.end()) 
+                    idx = it->second;
+                else {
+                    element::texture::text vecarg = arg;
+                    font font = vecarg.get<1>();
+                    font.size(wfn::physical(font.get_size()));
+                    auto pm = pixmap(vecarg.get<0>(), font);
+    
+                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_pixmaps,
+                        m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
+                    else idx = ats::push_pixmap(m_texture_pixmaps, m_atlas_index,
+                        m_atlas_x, m_atlas_y, m_atlas_height, pm);
+    
+                    m_font_cache[arg] = idx;
+                    m_texture_pushtag = true;
+                    m_pending_indices.push_back(idx.get<0>());
+                }
             }
+            
+            texture_index = idx.get<0>();
+            resuv = idx.get<1>();
 
             ulx::size uvsiz = resuv.get<1>();
-            if (siz.w() == -1) siz = { wfn::logical(uvsiz.w() * 2048), siz.h() };
-            if (siz.h() == -1) siz = { siz.w(), wfn::logical(uvsiz.h() * 2048) };
-        } else if constexpr (std::same_as<T, element::texture::vector>) {
-            elemtype = vks::svgelem;
-            auto it = m_vector_cache.find(arg);
-            if (it != m_vector_cache.end()) {
-                ats::idx idx = it->second;
-                texture_index = idx.get<0>();
-                resuv = idx.get<1>();
-            } else {
-                element::texture::vector vecarg = arg;
-                f32 width = vecarg.get<1>().w();
-                f32 height = vecarg.get<1>().h();
-                f32 physical_width = wfn::physical(width);
-                f32 physical_height = wfn::physical(height);
-
-                auto pm = pixmap(vecarg.get<0>(), { physical_width, physical_height });
-                ats::idx idx;
-                if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_image_pixmaps,
-                    m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
-                else idx = ats::push_pixmap(m_texture_image_pixmaps, m_atlas_index,
-                    m_atlas_x, m_atlas_y, m_atlas_height, pm);
-
-                texture_index = idx.get<0>();
-                resuv = idx.get<1>();
-                m_vector_cache[arg] = idx;
-                m_texture_pushtag = true;
-            }
-
-            ulx::size uvsiz = resuv.get<1>();
-            if (siz.w() == -1) siz = { wfn::logical(uvsiz.w() * 1024), siz.h() };
-            if (siz.h() == -1) siz = { siz.w(), wfn::logical(uvsiz.h() * 1024) };
-        } else if constexpr (std::same_as<T, element::texture::text>) {
-            elemtype = vks::charelem;
-            auto it = m_font_cache.find(arg);
-            if (it != m_font_cache.end()) {
-                ats::idx idx = it->second;
-                texture_index = idx.get<0>();
-                resuv = idx.get<1>();
-            } else {
-                element::texture::text vecarg = arg;
-                font font = vecarg.get<1>();
-                font.size(wfn::physical(font.get_size()));
-                auto pm = pixmap(vecarg.get<0>(), font);
-
-                ats::idx idx;
-                if (elem.is_staging()) idx = ats::push_staging_pixmap(m_texture_image_pixmaps,
-                    m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
-                else idx = ats::push_pixmap(m_texture_image_pixmaps, m_atlas_index,
-                    m_atlas_x, m_atlas_y, m_atlas_height, pm);
-
-                texture_index = idx.get<0>();
-                resuv = idx.get<1>();
-                m_font_cache[arg] = idx;
-                m_texture_pushtag = true;
-            }
-
-            ulx::size uvsiz = resuv.get<1>();
-            if (siz.w() == -1) siz = { wfn::logical(uvsiz.w() * 1024.0f), siz.h() };
-            if (siz.h() == -1) siz = { siz.w(), wfn::logical(uvsiz.h() * 1024.0f) };
+            constexpr f32 scale = (std::same_as<T, element::texture::bitmap>)? 2048.0f : 1024.0f;
+            if (siz.w() == -1) siz = { wfn::logical(uvsiz.w() * scale), siz.h() };
+            if (siz.h() == -1) siz = { siz.w(), wfn::logical(uvsiz.h() * scale) };
         }
     }, texture_variant);
     return resuv;
@@ -215,7 +203,7 @@ inline constexpr auto ulx::context::push_elements(
         ulx::size siz = elem.get_size();
         point pos = elem.get_pos();
         u32 texture_index; u8 elemtype;
-        ats::uv uv = update_texture_images(siz, elem, texture_index, elemtype);
+        ats::uv uv = update_texture(siz, elem, texture_index, elemtype);
         if (elem.is_shadow()) elemtype = vks::shadelem;
 
         if (siz.w() == -2) siz = { parent_size.w() - x_offset, siz.h() };
@@ -283,9 +271,10 @@ inline constexpr auto ulx::context::update_scene_objects() noexcept -> void {
 
     u32 render_index = 0;
     m_vertices.clear(); m_indices.clear();
-    m_scene = m_rendercallback(*this);
+    m_scene = m_render_cb(*this);
     vec<element>& objects = m_scene.get_elements();
-    m_background_color = m_scene.get_back_color();
+    m_back_color = m_scene.get_back_color();
+    m_pending_indices.clear();
 
     m_cursor = resetcur;
     f32 x_offset = 0, y_offset = 0;
@@ -294,7 +283,7 @@ inline constexpr auto ulx::context::update_scene_objects() noexcept -> void {
         cursor_pt, pt_hwnd, left_mouse_state
     );
 
-    if (m_texture_pushtag) push_texture_images();
+    if (m_texture_pushtag) push_textures();
 }
 
 inline constexpr auto ulx::context::set_tick(const tickcallback& callback, u64 delay) noexcept -> void {
@@ -653,7 +642,7 @@ inline constexpr auto ulx::context::create_vulkan_instance() noexcept -> void {
         vulkan_instance_create_info.pNext = &debug_utils_messenger_create_info;
     #endif
 
-    log::uassert_vkrs(vkCreateInstance(&vulkan_instance_create_info, VK_NULL_HANDLE, &m_vulkan_instance), 
+    log::uassert_vkrs(vkCreateInstance(&vulkan_instance_create_info, VK_NULL_HANDLE, &m_vulkan_instance),
         "create vulkan instance failed");
 }
 
@@ -666,7 +655,7 @@ inline constexpr auto ulx::context::create_debug_messenger() noexcept -> void {
         log::uassert(vkCreateDebugUtilsMessengerEXT != VK_NULL_HANDLE,
             "get function pointer vkCreateDebugUtilsMessengerEXT() failed");
 
-        log::uassert_vkrs(vkCreateDebugUtilsMessengerEXT(m_vulkan_instance, &debug_utils_messenger_create_info, VK_NULL_HANDLE, &m_debug_messenger), 
+        log::uassert_vkrs(vkCreateDebugUtilsMessengerEXT(m_vulkan_instance, &debug_utils_messenger_create_info, VK_NULL_HANDLE, &m_debug_messenger),
             "create debug utils messenger failed");
     #endif
 }
@@ -674,7 +663,7 @@ inline constexpr auto ulx::context::create_debug_messenger() noexcept -> void {
 inline constexpr auto ulx::context::destroy_debug_utils_messenger() noexcept -> void {
     if (m_debug_messenger == VK_NULL_HANDLE) return;
     auto vkDestroyDebugUtilsMessengerEXT = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(vkGetInstanceProcAddr(m_vulkan_instance, "vkDestroyDebugUtilsMessengerEXT"));
-    log::uassert(vkDestroyDebugUtilsMessengerEXT != VK_NULL_HANDLE, 
+    log::uassert(vkDestroyDebugUtilsMessengerEXT != VK_NULL_HANDLE,
         "get function pointer vkDestroyDebugUtilsMessengerEXT() failed");
     vkDestroyDebugUtilsMessengerEXT(m_vulkan_instance, m_debug_messenger, VK_NULL_HANDLE);
 }
@@ -716,7 +705,7 @@ inline constexpr auto ulx::context::select_physical_device() noexcept -> void {
     }
 
     if (m_physical_device != VK_NULL_HANDLE) return;
-    log::uassert(alternative_device != VK_NULL_HANDLE, 
+    log::uassert(alternative_device != VK_NULL_HANDLE,
         "select physical device failed, the alternative device doesn't exists");
 
     m_physical_device = alternative_device;
@@ -753,7 +742,7 @@ inline constexpr auto ulx::context::create_logical_device() noexcept -> void {
     device_create_info.enabledExtensionCount = vkr::enabled_extension_count;
     device_create_info.ppEnabledExtensionNames = vkr::enabled_extensions;
     device_create_info.pNext = &features12;
-    log::uassert_vkrs(vkCreateDevice(m_physical_device, &device_create_info, VK_NULL_HANDLE, &m_logical_device), 
+    log::uassert_vkrs(vkCreateDevice(m_physical_device, &device_create_info, VK_NULL_HANDLE, &m_logical_device),
         "create physical device failed");
 
     m_device_queues = vkc::device_queues(m_logical_device, m_physical_device_infos);
@@ -769,15 +758,6 @@ inline constexpr auto ulx::context::create_window_surface() noexcept -> void {
 }
 
 
-inline constexpr auto ulx::context::create_render_finished_semaphores() noexcept -> void {
-    m_render_finished_semaphores.resize(m_max_frames);
-
-    VkSemaphoreCreateInfo semaphore_info{};
-    semaphore_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-    for (u32 i = 0; i < m_max_frames; i++)
-        log::uassert_vkrs(vkCreateSemaphore(m_logical_device, &semaphore_info, nullptr, &m_render_finished_semaphores[i]),
-            "create semaphore {} failed", i);
-}
 
 inline constexpr auto ulx::context::create_shader_module(unsigned char* code, unsigned int length) noexcept -> VkShaderModule {
     VkShaderModule shader_module;
@@ -907,7 +887,7 @@ inline constexpr auto ulx::context::create_graphics_pipeline() noexcept -> void 
     pipeline_layout_create_info.pPushConstantRanges = &push_constant_range;
     pipeline_layout_create_info.setLayoutCount = 1;
     pipeline_layout_create_info.pSetLayouts = &m_descriptor_set_layout;
-    log::uassert_vkrs(vkCreatePipelineLayout(m_logical_device, &pipeline_layout_create_info, VK_NULL_HANDLE, &m_pipeline_layout), 
+    log::uassert_vkrs(vkCreatePipelineLayout(m_logical_device, &pipeline_layout_create_info, VK_NULL_HANDLE, &m_pipeline_layout),
         "create pipeline layout failed");
 
     path cache_file_path = m_cache_path.with("vkcache.bin");
@@ -919,7 +899,7 @@ inline constexpr auto ulx::context::create_graphics_pipeline() noexcept -> void 
     pipeline_cache_create_info.pInitialData = cache_data.data();
 
     VkPipelineCache pipeline_cache;
-    log::uassert_vkrs(vkCreatePipelineCache(m_logical_device, &pipeline_cache_create_info, nullptr, &pipeline_cache), 
+    log::uassert_vkrs(vkCreatePipelineCache(m_logical_device, &pipeline_cache_create_info, nullptr, &pipeline_cache),
         "create pipeline cache failed");
 
     VkGraphicsPipelineCreateInfo graphics_pipeline_create_info{};
@@ -939,7 +919,7 @@ inline constexpr auto ulx::context::create_graphics_pipeline() noexcept -> void 
     graphics_pipeline_create_info.subpass = 0;
     graphics_pipeline_create_info.basePipelineHandle = VK_NULL_HANDLE;
     graphics_pipeline_create_info.basePipelineIndex = -1;
-    log::uassert_vkrs(vkCreateGraphicsPipelines(m_logical_device, pipeline_cache, 1, &graphics_pipeline_create_info, VK_NULL_HANDLE, &m_graphics_pipeline), 
+    log::uassert_vkrs(vkCreateGraphicsPipelines(m_logical_device, pipeline_cache, 1, &graphics_pipeline_create_info, VK_NULL_HANDLE, &m_graphics_pipeline),
         "create graphics pipeline failed");
 
     u64 cache_data_size;
@@ -1015,26 +995,18 @@ inline constexpr auto ulx::context::create_command_buffers() noexcept -> void {
 }
 
 inline constexpr auto ulx::context::create_sync_objects() noexcept -> void {
-    m_image_available_semaphores.resize(m_max_frames);
-    m_in_flight_fences.resize(m_max_frames);
-
-    VkSemaphoreCreateInfo semaphore_create_info{};
-    semaphore_create_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-
     VkFenceCreateInfo fence_create_info{};
     fence_create_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
     fence_create_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
-    for (u64 i = 0; i < m_max_frames; i++) {
-        log::uassert_vkrs(vkCreateSemaphore(m_logical_device, &semaphore_create_info, VK_NULL_HANDLE, &m_image_available_semaphores[i]),
-            "create semaphore {} failed", i);
+    m_in_flight_fences.resize(m_max_frames);
+    for (u64 i = 0; i < m_max_frames; i++)
         log::uassert_vkrs(vkCreateFence(m_logical_device, &fence_create_info, VK_NULL_HANDLE, &m_in_flight_fences[i]),
             "create fence {} failed", i);
-    }
 }
 
 inline constexpr auto ulx::context::create_texture_buffer() noexcept -> void {
-    VkDeviceSize texture_size = create_texture_images() * 1.5;
+    VkDeviceSize texture_size = create_textures() * 1.5;
 
     m_texture_size = texture_size;
     m_texture_buffer = vkc::buffer(
@@ -1090,7 +1062,7 @@ inline constexpr auto ulx::context::record_command_buffer(VkCommandBuffer comman
     log::uassert_vkrs(vkBeginCommandBuffer(command_buffer, &command_buffer_begin_info),
         "begin commandbuffer failed");
 
-    VkClearValue clear_color = {{{m_background_color.r1(), m_background_color.g1(), m_background_color.b1(), m_background_color.a1()}}};
+    VkClearValue clear_color = {{{m_back_color.r1(), m_back_color.g1(), m_back_color.b1(), m_back_color.a1()}}};
     VkRenderPassBeginInfo render_pass_begin_info{};
     render_pass_begin_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     render_pass_begin_info.renderPass = m_render_pass;
@@ -1126,7 +1098,7 @@ inline constexpr auto ulx::context::record_command_buffer(VkCommandBuffer comman
     vkCmdDrawIndexed(command_buffer, static_cast<u32>(m_indices.size()), 1, 0, 0, 0);
 
     vkCmdEndRenderPass(command_buffer);
-    log::uassert_vkrs(vkEndCommandBuffer(command_buffer), 
+    log::uassert_vkrs(vkEndCommandBuffer(command_buffer),
         "end commandbuffer failed");
 }
 
@@ -1138,7 +1110,7 @@ inline constexpr auto ulx::context::resize_swapchain() noexcept -> void {
     vkDestroyFramebuffer(m_logical_device, m_shared_framebuffer, nullptr);
     log::uassert_hrs(m_swapchain->ResizeBuffers(1, m_mainwin_width, m_mainwin_height, DXGI_FORMAT_UNKNOWN, 0),
         "resize swapchain buffers failed");
-    
+
     create_render_target_view();
     create_shared_texture();
     create_shared_image();
@@ -1211,126 +1183,100 @@ inline constexpr auto ulx::context::create_descriptor_set_layout() noexcept -> v
         "create descriptor set layout failed");
 }
 
-inline constexpr auto ulx::context::create_descriptor_update_template() noexcept -> void {
-    VkDescriptorUpdateTemplateEntry descriptor_update_template_entry{};
-    descriptor_update_template_entry.dstBinding = 0;
-    descriptor_update_template_entry.dstArrayElement = 0;
-    descriptor_update_template_entry.descriptorCount = 255;
-    descriptor_update_template_entry.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    descriptor_update_template_entry.offset = 0;
-    descriptor_update_template_entry.stride = sizeof(VkDescriptorImageInfo);
-
-    VkDescriptorUpdateTemplateCreateInfo descriptor_update_template_create_info{};
-    descriptor_update_template_create_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_UPDATE_TEMPLATE_CREATE_INFO;
-    descriptor_update_template_create_info.descriptorUpdateEntryCount = 1;
-    descriptor_update_template_create_info.pDescriptorUpdateEntries = &descriptor_update_template_entry;
-    descriptor_update_template_create_info.templateType = VK_DESCRIPTOR_UPDATE_TEMPLATE_TYPE_DESCRIPTOR_SET;
-    descriptor_update_template_create_info.descriptorSetLayout = m_descriptor_set_layout;
-    log::uassert_vkrs(vkCreateDescriptorUpdateTemplate(m_logical_device, &descriptor_update_template_create_info, nullptr, &m_descriptor_update_template),
-        "create descriptor update template failed");
-}
-
 inline constexpr auto ulx::context::create_descriptor_pools() noexcept -> void {
     m_descriptor_sets.resize(m_max_frames);
 
-    VkDescriptorPoolSize pool_size{};
-    pool_size.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    pool_size.descriptorCount = 255 * m_max_frames;
+    VkDescriptorPoolSize descpool_size{};
+    descpool_size.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    descpool_size.descriptorCount = 255 * m_max_frames;
 
     VkDescriptorPoolCreateInfo pool_info{};
     pool_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     pool_info.poolSizeCount = 1;
-    pool_info.pPoolSizes = &pool_size;
+    pool_info.pPoolSizes = &descpool_size;
     pool_info.maxSets = m_max_frames;
     pool_info.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
     log::uassert_vkrs(vkCreateDescriptorPool(m_logical_device, &pool_info, nullptr, &m_descriptor_pool),
         "create descriptor pool failed");
-    
+
     for (u32 i = 0; i < m_max_frames; i++) {
-        VkDescriptorSetAllocateInfo alloc_info{};
-        alloc_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        alloc_info.descriptorPool = m_descriptor_pool;
-        alloc_info.descriptorSetCount = 1;
-        alloc_info.pSetLayouts = &m_descriptor_set_layout;
-        log::uassert_vkrs(vkAllocateDescriptorSets(m_logical_device, &alloc_info, &m_descriptor_sets[i]),
+        VkDescriptorSetAllocateInfo descset_allocinfo{};
+        descset_allocinfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+        descset_allocinfo.descriptorPool = m_descriptor_pool;
+        descset_allocinfo.descriptorSetCount = 1;
+        descset_allocinfo.pSetLayouts = &m_descriptor_set_layout;
+        log::uassert_vkrs(vkAllocateDescriptorSets(m_logical_device, &descset_allocinfo, &m_descriptor_sets[i]),
             "allocate descriptor set {} failed", i);
     }
-    update_texture_descriptors();
+
+    update_descsets();
 }
 
-inline constexpr auto ulx::context::init_descriptor_image_infos() noexcept -> void {
-    m_descriptor_image_infos = vec<VkDescriptorImageInfo>(255);
-    for (u64 i = 0; i < 255; i++) {
-        m_descriptor_image_infos[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        m_descriptor_image_infos[i].sampler = m_texture_image_sampler;
+inline constexpr auto ulx::context::update_descsets() noexcept -> void {
+    m_descimage_infos.resize(m_textures.size());
+    m_descset_writes.resize(m_textures.size());
+
+    for (u32 binding = 0; binding < m_textures.size(); binding++) {
+        auto& info = m_descimage_infos[binding];
+        info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        info.sampler = m_texture_sampler;
+        info.imageView = m_textures[binding].m_view;
+
+        auto& write = m_descset_writes[binding];
+        write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        write.dstBinding = 0;
+        write.dstArrayElement = binding;
+        write.descriptorCount = 1;
+        write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        write.pImageInfo = &info;
+    }
+
+    for (u32 frame = 0; frame < m_max_frames; frame++) {
+        for (auto& write : m_descset_writes)
+            write.dstSet = m_descriptor_sets[frame];
+        vkUpdateDescriptorSets(m_logical_device, u32(m_descset_writes.size()), m_descset_writes.data(), 0, nullptr);
     }
 }
 
-inline constexpr auto ulx::context::update_texture_descriptors() noexcept -> void {
-    for (u64 i = 0; i < 255; i++) {
-        u64 idx = (i < m_texture_images.size())? i : 0;
-        m_descriptor_image_infos[i].imageView = m_texture_images[idx].m_image_view;
-    }
-
-    for (u64 i = 0; i < m_max_frames; i++) {
-        vkUpdateDescriptorSetWithTemplate(m_logical_device, m_descriptor_sets[i],
-            m_descriptor_update_template, m_descriptor_image_infos.data());
-    }
-}
-
-inline constexpr auto ulx::context::map_texture_images() noexcept -> void {
-    vec<VkDeviceSize> offsets(m_texture_image_pixmaps.size());
-    VkDeviceSize current_offset = 0;
-    u32 memory_type_bits;
-
-    for (u64 i = 0; i < m_texture_image_pixmaps.size(); ++i) {
-        VkMemoryRequirements memory_requirements;
-        vkGetImageMemoryRequirements(m_logical_device, m_texture_images[i].m_image, &memory_requirements);
-        current_offset = (current_offset + memory_requirements.alignment - 1) & ~(memory_requirements.alignment - 1);
-        offsets[i] = current_offset;
-        current_offset += memory_requirements.size;
-
-        if (!i) memory_type_bits = memory_requirements.memoryTypeBits;
-        else memory_type_bits &= memory_requirements.memoryTypeBits;
-    }
-
+inline constexpr auto ulx::context::map_textures() noexcept -> void {
     VkDeviceSize staging_total_size = 0;
-    for (auto& pixmap : m_texture_image_pixmaps)
+    for (auto& pixmap : m_texture_pixmaps)
         staging_total_size += pixmap.pixel_size();
 
-    VkMemoryAllocateInfo memory_allocate_info{};
-    memory_allocate_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    memory_allocate_info.allocationSize = current_offset;
-    memory_allocate_info.memoryTypeIndex = vka::find_memory_type(m_physical_device, memory_type_bits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    log::uassert_vkrs(vkAllocateMemory(m_logical_device, &memory_allocate_info, nullptr, &m_texture_image_memory),
-        "allocate texture memory failed");
+    VkMemoryAllocateInfo texmem_allocinfo{};
+    texmem_allocinfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    for (auto& tex : m_textures) {
+        VkMemoryRequirements texmem_reqs;
+        vkGetImageMemoryRequirements(m_logical_device, tex.m_image, &texmem_reqs);
+        texmem_allocinfo.allocationSize = texmem_reqs.size;
+        texmem_allocinfo.memoryTypeIndex = vka::find_memory_type(
+            m_physical_device, texmem_reqs.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
-    for (u64 i = 0; i < m_texture_image_pixmaps.size(); i++)
-        vkBindImageMemory(m_logical_device, m_texture_images[i].m_image, m_texture_image_memory, offsets[i]);
+        log::uassert_vkrs(vkAllocateMemory(m_logical_device, &texmem_allocinfo, nullptr, &tex.m_memory),
+            "allocate texture memory failed");
+        vkBindImageMemory(m_logical_device, tex.m_image, tex.m_memory, 0);
+    }
 
     void* mapped; VkDeviceSize staging_offset = 0;
     vkMapMemory(m_logical_device, m_texture_buffer.m_memory, 0, staging_total_size, 0, &mapped);
     VkCommandBuffer single_time_command_buffer = vka::start_single_time_command_buffer(m_logical_device, m_command_pool);
-    for (u64 i = 0; i < m_texture_image_pixmaps.size(); i++) {
-        VkImage image = m_texture_images[i].m_image;
-        pixmap pixmap = m_texture_image_pixmaps[i];
-        ulx::size size = pixmap.size();
+    for (u64 i = 0; i < m_texture_pixmaps.size(); i++) {
+        auto& tex = m_textures[i];
 
+        pixmap pixmap = m_texture_pixmaps[i];
         memcpy(reinterpret_cast<char*>(mapped) + staging_offset, pixmap.pixels().data(), pixmap.pixel_size());
-        offsets[i] = staging_offset;
+        vka::transition_image_layout(m_logical_device, single_time_command_buffer, tex.m_image, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        vka::copy_buffer_to_image(m_logical_device, m_texture_buffer.m_buffer, single_time_command_buffer, tex.m_image, pixmap.w(), pixmap.h(), staging_offset);
+        vka::transition_image_layout(m_logical_device, single_time_command_buffer, tex.m_image, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         staging_offset += pixmap.pixel_size();
-
-        vka::transition_image_layout(m_logical_device, single_time_command_buffer, image, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-        vka::copy_buffer_to_image(m_logical_device, m_texture_buffer.m_buffer, single_time_command_buffer, image, size.w(), size.h(), offsets[i]);
-        vka::transition_image_layout(m_logical_device, single_time_command_buffer, image, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     }
     vka::end_single_time_command_buffer(m_logical_device, m_device_queues.graphics_queue, m_command_pool, single_time_command_buffer);
     vkUnmapMemory(m_logical_device, m_texture_buffer.m_memory);
 }
 
-inline constexpr auto ulx::context::create_texture_image(u64 i) noexcept -> VkMemoryRequirements {
-    VkImage& texture = m_texture_images[i].m_image;
-    pixmap pixmap = m_texture_image_pixmaps[i];
+inline constexpr auto ulx::context::create_texture(u64 i) noexcept -> VkMemoryRequirements {
+    auto& tex = m_textures[i];
+    pixmap pixmap = m_texture_pixmaps[i];
     ulx::size size = pixmap.size();
 
     VkImageCreateInfo image_create_info{};
@@ -1347,21 +1293,22 @@ inline constexpr auto ulx::context::create_texture_image(u64 i) noexcept -> VkMe
     image_create_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     image_create_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     image_create_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    log::uassert_vkrs(vkCreateImage(m_logical_device, &image_create_info, VK_NULL_HANDLE, &texture),
+    log::uassert_vkrs(vkCreateImage(m_logical_device, &image_create_info, VK_NULL_HANDLE, &tex.m_image),
         "create image {} failed", i);
 
-    VkMemoryRequirements memory_requirements;
-    vkGetImageMemoryRequirements(m_logical_device, texture, &memory_requirements);
-    return memory_requirements;
+    VkMemoryRequirements texmem_reqs;
+    vkGetImageMemoryRequirements(m_logical_device, tex.m_image, &texmem_reqs);
+    return texmem_reqs;
 }
 
-inline constexpr auto ulx::context::create_texture_image_views() noexcept -> void {
-    for (u64 i = 0; i < m_texture_images.size(); ++i)
-        m_texture_images[i].m_image_view =
-            vka::create_image_view(m_logical_device, m_texture_images[i].m_image, VK_FORMAT_R8G8B8A8_UNORM);
+inline constexpr auto ulx::context::create_texture_views() noexcept -> void {
+    for (u64 i = 0; i < m_textures.size(); i++) {
+        auto& tex = m_textures[i];
+        m_textures[i].m_view = vka::create_image_view(m_logical_device, m_textures[i].m_image, VK_FORMAT_R8G8B8A8_UNORM);
+    }
 }
 
-inline constexpr auto ulx::context::create_texture_image_sampler() noexcept -> void {
+inline constexpr auto ulx::context::create_texture_sampler() noexcept -> void {
     VkSamplerCreateInfo sampler_create_info{};
     sampler_create_info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     sampler_create_info.magFilter = VK_FILTER_LINEAR;
@@ -1379,40 +1326,43 @@ inline constexpr auto ulx::context::create_texture_image_sampler() noexcept -> v
     sampler_create_info.mipLodBias = 0.0f;
     sampler_create_info.minLod = 0.0f;
     sampler_create_info.maxLod = 0.0f;
-    log::uassert_vkrs(vkCreateSampler(m_logical_device, &sampler_create_info, nullptr, &m_texture_image_sampler),
+    log::uassert_vkrs(vkCreateSampler(m_logical_device, &sampler_create_info, nullptr, &m_texture_sampler),
         "creat texture sampler failed");
 }
 
-inline constexpr auto ulx::context::push_texture_image(const pixmap& pixmap) noexcept -> void {
-    m_texture_image_pixmaps.push_back(pixmap);
-    m_texture_pushtag = true;
-}
-
-inline constexpr auto ulx::context::push_texture_images() noexcept -> void {
+inline constexpr auto ulx::context::push_textures() noexcept -> void {
     m_texture_pushtag = false;
 
-    auto old_textures = std::move(m_texture_images);
-    auto old_memory = m_texture_image_memory;
-
+    for (auto& tex : m_textures)
+        tex.release(m_logical_device);
     recreate_texture_buffer();
+    map_textures();
+    create_texture_views();
 
-    map_texture_images();
-    create_texture_image_views();
     vkDestroyDescriptorPool(m_logical_device, m_descriptor_pool, nullptr);
     create_descriptor_pools();
+}
 
-    for (auto& image : old_textures)
-        image.release(m_logical_device);
-    vkFreeMemory(m_logical_device, old_memory, nullptr);
+inline constexpr auto ulx::context::update_textures() noexcept -> void {
+    m_texture_pushtag = false;
+
+    for (auto& tex : m_textures)
+        tex.release(m_logical_device);
+    recreate_texture_buffer();
+    map_textures();
+    create_texture_views();
+
+    vkDestroyDescriptorPool(m_logical_device, m_descriptor_pool, nullptr);
+    create_descriptor_pools();
 }
 
 inline constexpr auto ulx::context::recreate_texture_buffer() noexcept -> void {
     VkDeviceSize texture_total_size = 0;
-    for (auto& pixmap : m_texture_image_pixmaps)
+    for (auto& pixmap : m_texture_pixmaps)
         texture_total_size += pixmap.pixel_size();
 
     if (m_texture_size >= texture_total_size) {
-        create_texture_images();
+        create_textures();
         return;
     }
 
@@ -1420,11 +1370,33 @@ inline constexpr auto ulx::context::recreate_texture_buffer() noexcept -> void {
     create_texture_buffer();
 }
 
-inline constexpr auto ulx::context::create_texture_images() noexcept -> VkDeviceSize {
-    VkDeviceSize size = 0; m_texture_images.resize(m_texture_image_pixmaps.size());
-    for (ulx::u64 i = 0; i < m_texture_image_pixmaps.size(); i++) {
-        VkMemoryRequirements memory_requirements = create_texture_image(i);
-        size += memory_requirements.size;
+inline constexpr auto ulx::context::create_textures() noexcept -> VkDeviceSize {
+    VkDeviceSize size = 0;
+    m_textures.resize(m_texture_pixmaps.size());
+    for (ulx::u64 i = 0; i < m_texture_pixmaps.size(); i++) {
+        auto& tex = m_textures[i];
+
+        pixmap& pixmap = m_texture_pixmaps[i];
+        VkImageCreateInfo image_create_info{};
+        image_create_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+        image_create_info.imageType = VK_IMAGE_TYPE_2D;
+        image_create_info.format = VK_FORMAT_R8G8B8A8_UNORM;
+        image_create_info.extent.width = pixmap.w();
+        image_create_info.extent.height = pixmap.h();
+        image_create_info.extent.depth = 1;
+        image_create_info.mipLevels = 1;
+        image_create_info.arrayLayers = 1;
+        image_create_info.samples = VK_SAMPLE_COUNT_1_BIT;
+        image_create_info.tiling = VK_IMAGE_TILING_OPTIMAL;
+        image_create_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        image_create_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        image_create_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        log::uassert_vkrs(vkCreateImage(m_logical_device, &image_create_info, VK_NULL_HANDLE, &tex.m_image),
+            "create image {} failed", i);
+
+        VkMemoryRequirements texmem_reqs;
+        vkGetImageMemoryRequirements(m_logical_device, tex.m_image, &texmem_reqs);
+        size += texmem_reqs.size;
     }
 
     return size;
@@ -1433,7 +1405,7 @@ inline constexpr auto ulx::context::create_texture_images() noexcept -> VkDevice
 inline constexpr auto ulx::context::save_texture_caches() noexcept -> void {
     vec<std::future<void>> pending_save_tasks;
     u32 i = 0;
-    for (auto& pixmap : m_texture_image_pixmaps) {
+    for (auto& pixmap : m_texture_pixmaps) {
         if (i != 0 && (pixmap.w() != 2048 || pixmap.h() != 2048)) {
             i++;
             continue;
@@ -1454,7 +1426,7 @@ inline constexpr auto ulx::context::save_texture_caches() noexcept -> void {
     Value bitmap(kObjectType);
         for (auto& cache : m_bitmap_cache) {
             u32 idx = cache.second.get<0>();
-            pixmap& pm = m_texture_image_pixmaps[idx];
+            pixmap& pm = m_texture_pixmaps[idx];
             if (pm.w() != 2048 || pm.h() != 2048)
                 continue;
 
@@ -1477,7 +1449,7 @@ inline constexpr auto ulx::context::save_texture_caches() noexcept -> void {
     Value vector(kArrayType);
         for (auto& cache : m_vector_cache) {
             u32 idx = cache.second.get<0>();
-            pixmap& pm = m_texture_image_pixmaps[idx];
+            pixmap& pm = m_texture_pixmaps[idx];
             if (pm.w() != 2048 || pm.h() != 2048)
                 continue;
 
@@ -1506,7 +1478,7 @@ inline constexpr auto ulx::context::save_texture_caches() noexcept -> void {
     Value font_(kArrayType);
         for (auto& cache : m_font_cache) {
             u32 idx = cache.second.get<0>();
-            pixmap& pm = m_texture_image_pixmaps[idx];
+            pixmap& pm = m_texture_pixmaps[idx];
             if (pm.w() != 2048 || pm.h() != 2048)
                 continue;
 
@@ -1574,10 +1546,10 @@ inline constexpr auto ulx::context::read_cache() noexcept -> void {
         doc.Parse(json_str.c_str());
 
         if (doc.HasParseError() || !doc.IsObject() ||
-           !doc.HasMember("system_dpi") || !doc["system_dpi"].IsUint() || 
+           !doc.HasMember("system_dpi") || !doc["system_dpi"].IsUint() ||
             doc["system_dpi"] != wfn::system_dpi) {
-                
-            m_texture_image_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
+
+            m_texture_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
             return;
         }
 
@@ -1644,17 +1616,17 @@ inline constexpr auto ulx::context::read_cache() noexcept -> void {
     }
 
     if (pending_read_tasks.empty()) {
-        m_texture_image_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
+        m_texture_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
         return;
     } for (auto& task : pending_read_tasks)
-        m_texture_image_pixmaps.push_back(task.get());
+        m_texture_pixmaps.push_back(task.get());
 }
 
 inline constexpr auto ulx::context::create_swapchain() noexcept -> void {
     UINT create_device_flags = 0;
     D3D_FEATURE_LEVEL feature_levels[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0 };
-    log::uassert_hrs(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, create_device_flags, 
-        feature_levels, ARRAYSIZE(feature_levels), D3D11_SDK_VERSION, &m_d3d_device, nullptr, &m_d3d_device_context), 
+    log::uassert_hrs(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, create_device_flags,
+        feature_levels, ARRAYSIZE(feature_levels), D3D11_SDK_VERSION, &m_d3d_device, nullptr, &m_d3d_device_context),
         "create device failed");
 
     dxptr<IDXGIDevice>   dxgi_device = nullptr;
@@ -1753,7 +1725,7 @@ inline constexpr auto ulx::context::allocate_shared_image_memory() noexcept -> v
 }
 
 inline constexpr auto ulx::context::create_shared_image_view() noexcept -> void {
-    m_shared_image.m_image_view = vka::create_image_view(m_logical_device,
+    m_shared_image.m_view = vka::create_image_view(m_logical_device,
         m_shared_image.m_image, VK_FORMAT_R8G8B8A8_UNORM);
 }
 
@@ -1762,7 +1734,7 @@ inline constexpr auto ulx::context::create_shared_framebuffer() noexcept -> void
     framebuffer_create_info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
     framebuffer_create_info.renderPass = m_render_pass;
     framebuffer_create_info.attachmentCount = 1;
-    framebuffer_create_info.pAttachments = &m_shared_image.m_image_view;
+    framebuffer_create_info.pAttachments = &m_shared_image.m_view;
     framebuffer_create_info.width = m_mainwin_width;
     framebuffer_create_info.height = m_mainwin_height;
     framebuffer_create_info.layers = 1;
@@ -1830,27 +1802,24 @@ inline constexpr auto ulx::context::check_shared_image_support() noexcept -> voi
 inline constexpr auto ulx::context::destroy_vulkan_objects() noexcept -> void {
     vkDeviceWaitIdle(m_logical_device);
 
+    for (auto& tex : m_textures)
+        tex.release(m_logical_device);
+
     m_shared_image.release(m_logical_device);
     vkFreeMemory(m_logical_device, m_shared_memory, VK_NULL_HANDLE);
     vkDestroyFramebuffer(m_logical_device, m_shared_framebuffer, VK_NULL_HANDLE);
 
-    vkDestroyDescriptorUpdateTemplate(m_logical_device, m_descriptor_update_template, VK_NULL_HANDLE);
-    vkDestroySampler(m_logical_device, m_texture_image_sampler, VK_NULL_HANDLE);
-    for (auto& image : m_texture_images)
+    vkDestroySampler(m_logical_device, m_texture_sampler, VK_NULL_HANDLE);
+    for (auto& image : m_textures)
         image.release(m_logical_device);
-    vkFreeMemory(m_logical_device, m_texture_image_memory, VK_NULL_HANDLE);
     vkDestroyDescriptorPool(m_logical_device, m_descriptor_pool, VK_NULL_HANDLE);
 
     vkDestroyDescriptorSetLayout(m_logical_device, m_descriptor_set_layout, VK_NULL_HANDLE);
     m_index_buffer.release(m_logical_device);
     m_vertex_buffer.release(m_logical_device);
     m_texture_buffer.release(m_logical_device);
-    for (u32 i = 0; i < m_render_finished_semaphores.size(); i++)
-        vkDestroySemaphore(m_logical_device, m_render_finished_semaphores[i], VK_NULL_HANDLE);
-    for (u64 i = 0; i < m_max_frames; i++) {
-        vkDestroySemaphore(m_logical_device, m_image_available_semaphores[i], VK_NULL_HANDLE);
-        vkDestroyFence(m_logical_device, m_in_flight_fences[i], VK_NULL_HANDLE);
-    }
+    for (auto& fence : m_in_flight_fences)
+        vkDestroyFence(m_logical_device, fence, VK_NULL_HANDLE);
     vkDestroyCommandPool(m_logical_device, m_command_pool, VK_NULL_HANDLE);
     vkDestroyPipeline(m_logical_device, m_graphics_pipeline, VK_NULL_HANDLE);
     vkDestroyPipelineLayout(m_logical_device, m_pipeline_layout, VK_NULL_HANDLE);
@@ -1884,7 +1853,7 @@ inline constexpr auto ulx::context::create_shared_image() noexcept -> void {
 }
 
 inline constexpr auto ulx::context::create_vulkan_objects(const appinfo& application_info, const renderinfo& render_info) noexcept -> void {
-    m_rendercallback = render_info.get_render_cb();
+    m_render_cb = render_info.get_render_cb();
     m_appid = application_info.get_appid();
 
     create_vulkan_instance();
@@ -1894,16 +1863,13 @@ inline constexpr auto ulx::context::create_vulkan_objects(const appinfo& applica
     create_logical_device();
     create_render_pass();
     create_descriptor_set_layout();
-    create_descriptor_update_template();
     create_graphics_pipeline();
     create_command_pool();
     create_texture_buffer();
-    map_texture_images();
-    create_texture_image_views();
-    create_texture_image_sampler();
-    init_descriptor_image_infos();
+    map_textures();
+    create_texture_views();
+    create_texture_sampler();
     create_descriptor_pools();
-    create_render_finished_semaphores();
     update_scene_objects();
     update_push_constant();
     create_vertex_buffer();
