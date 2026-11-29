@@ -218,9 +218,7 @@ namespace ulx {
             constexpr auto create_texture(u64 index) noexcept -> void;
             constexpr auto create_texture_views() noexcept -> void;
             constexpr auto create_texture_sampler() noexcept -> void;
-            constexpr auto push_textures() noexcept -> void;
             constexpr auto update_textures() noexcept -> void;
-            constexpr auto recreate_texture_buffer() noexcept -> void;
             constexpr auto create_textures() noexcept -> VkDeviceSize;
             constexpr auto update_texture(ulx::size& siz, const element& object, u32& texture_index, u8& elemtype) noexcept -> ats::uv;
             constexpr auto create_shared_image() noexcept -> void;

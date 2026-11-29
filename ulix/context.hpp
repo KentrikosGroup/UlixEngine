@@ -1314,18 +1314,6 @@ inline constexpr auto ulx::context::create_texture_sampler() noexcept -> void {
         "creat texture sampler failed");
 }
 
-inline constexpr auto ulx::context::push_textures() noexcept -> void {
-    m_texture_pushtag = false;
-
-    for (auto& tex : m_textures)
-        tex.release(m_device);
-    recreate_texture_buffer();
-    map_textures();
-    create_texture_views();
-
-    vkDestroyDescriptorPool(m_device, m_descriptor_pool, nullptr);
-    create_descriptor_pools();
-}
 
 inline constexpr auto ulx::context::update_textures() noexcept -> void {
     m_texture_pushtag = false;
@@ -1356,13 +1344,6 @@ inline constexpr auto ulx::context::update_textures() noexcept -> void {
             VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     }
-
-
-
-
-
-
-
 
     VkMemoryRequirements texmem_reqs;
     VkMemoryAllocateInfo texmem_allocinfo { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
@@ -1406,37 +1387,13 @@ inline constexpr auto ulx::context::update_textures() noexcept -> void {
         single_time_command_buffer);
     vkUnmapMemory(m_device, m_texbuf.m_memory);
 
-
-
-
-
-
-
-
-
     for (u64 idx : m_pending_indices) {
         auto& tex = m_textures[idx];
         tex.m_view = vka::create_image_view(m_device, tex.m_image, VK_FORMAT_R8G8B8A8_UNORM);
-    }
-
-    if (old_texcount != m_textures.size()) {
+    } if (old_texcount != m_textures.size()) {
         vkDestroyDescriptorPool(m_device, m_descriptor_pool, nullptr);
         create_descriptor_pools();
     } else update_descsets();
-}
-
-inline constexpr auto ulx::context::recreate_texture_buffer() noexcept -> void {
-    VkDeviceSize texture_total_size = 0;
-    for (auto& pixmap : m_tex_pixmaps)
-        texture_total_size += pixmap.pixel_size();
-
-    if (m_texsize >= texture_total_size) {
-        create_textures();
-        return;
-    }
-
-    m_texbuf.release(m_device);
-    create_texture_buffer();
 }
 
 inline constexpr auto ulx::context::create_texture(u64 i) noexcept -> void {
