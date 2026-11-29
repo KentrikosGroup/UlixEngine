@@ -26,6 +26,23 @@ inline constexpr auto ulx::context::update_push_constant() noexcept -> void {
         -1.0f, 1.0f);
 }
 
+inline constexpr auto ulx::context::cleanup_released_images() noexcept -> void {
+    if (tim::pending_ids.empty()) return;
+
+    for (u64 id : tim::pending_ids) {
+        auto it = m_bitmap_cache.find(id);
+        if (it != m_bitmap_cache.end()) {
+            u64 tex_idx = it->second.get<0>();
+            if (tex_idx < m_textures.size()) {
+                m_textures[tex_idx].release(m_device);
+                m_free_texture_slots.push_back(tex_idx);
+            }
+            m_bitmap_cache.erase(it);
+        }
+    }
+    tim::pending_ids.clear();
+}
+
 inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element& elem, u32& texture_index, u8& elemtype) noexcept -> ats::uv {
     auto& texture_variant = elem.get_tex();
     ats::uv resuv = {{0, 0}, {1, 1}};
@@ -38,19 +55,26 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
             ats::idx idx;
             if constexpr (std::same_as<T, element::texture::bitmap>) {
                 elemtype = vks::pixmelem;
-                auto it = m_bitmap_cache.find(arg);
+                auto it = m_bitmap_cache.find(arg.id());
                 if (it != m_bitmap_cache.end())
                     idx = it->second;
                 else {
-                    auto pm = pixmap(arg);
-                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_tex_pixmaps,
-                        m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
-                    else idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
-                        m_atlas_x, m_atlas_y, m_atlas_height, pm);
-
-                    m_bitmap_cache[arg] = idx;
+                    u64 tex_idx;
+                    if (!m_free_texture_slots.empty()) {
+                        tex_idx = m_free_texture_slots.back();
+                        m_free_texture_slots.pop_back();
+                        if (tex_idx >= m_tex_pixmaps.size()) {
+                            m_tex_pixmaps.resize(tex_idx + 1);
+                        }
+                        m_tex_pixmaps[tex_idx] = arg.pm();
+                    } else {
+                        m_tex_pixmaps.push_back(arg.pm());
+                        tex_idx = m_tex_pixmaps.size() - 1;
+                    }
+                    idx = {tex_idx, {{0, 0}, {1, 1}}};
+                    m_bitmap_cache[arg.id()] = idx;
                     m_texture_pushtag = true;
-                    m_pending_indices.insert(idx.get<0>());
+                    m_pending_indices.insert(tex_idx);
                 }
             } else if constexpr (std::same_as<T, element::texture::vector>) {
                 elemtype = vks::svgelem;
@@ -65,9 +89,7 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                     f32 physical_height = wfn::physical(height);
 
                     auto pm = pixmap(vecarg.get<0>(), { physical_width, physical_height });
-                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_tex_pixmaps,
-                        m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
-                    else idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
+                    idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
                         m_atlas_x, m_atlas_y, m_atlas_height, pm);
 
                     m_vector_cache[arg] = idx;
@@ -83,11 +105,9 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                     element::texture::text vecarg = arg;
                     font font = vecarg.get<1>();
                     font.size(wfn::physical(font.get_size()));
+                    
                     auto pm = pixmap(vecarg.get<0>(), font);
-
-                    if (elem.is_staging()) idx = ats::push_staging_pixmap(m_tex_pixmaps,
-                        m_staging_atlas_index, m_staging_atlas_x, m_staging_atlas_y, m_staging_atlas_height, pm);
-                    else idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
+                    idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
                         m_atlas_x, m_atlas_y, m_atlas_height, pm);
 
                     m_font_cache[arg] = idx;
@@ -122,12 +142,16 @@ inline constexpr auto ulx::context::push_element(
     f32 y = wfn::physical(pos.y());
     f32 width = wfn::physical(siz.w());
     f32 height = wfn::physical(siz.h());
-    vm::vec2 half_size = {width / 2.0f, height / 2.0f};
-    vm::vec2 center = {x + half_size.x + 0.5f, m_mainwin_height - (y + half_size.y) + 0.5f};
-    vm::vec2 top_left = {center.x - half_size.x, center.y - half_size.y};
-    vm::vec2 top_right = {center.x + half_size.x, center.y - half_size.y};
-    vm::vec2 bottom_right = {center.x + half_size.x, center.y + half_size.y};
-    vm::vec2 bottom_left = {center.x - half_size.x, center.y + half_size.y};
+    f32 half_width = width * 0.5f;
+    f32 half_height = height * 0.5f;
+    vm::vec2 half_size = {half_width, half_height};
+    vm::vec2 center = {x + half_width + 0.5f, m_mainwin_height - (y + half_height) + 0.5f};
+    f32 center_x = center.x;
+    f32 center_y = center.y;
+    vm::vec2 top_left = {center_x - half_width, center_y - half_height};
+    vm::vec2 top_right = {center_x + half_width, center_y - half_height};
+    vm::vec2 bottom_right = {center_x + half_width, center_y + half_height};
+    vm::vec2 bottom_left = {center_x - half_width, center_y + half_height};
     vm::vec4 background_color_vec = background_color.to_vec4();
     vm::vec4 border_color_vec = border_color.to_vec4();
 
@@ -1314,7 +1338,6 @@ inline constexpr auto ulx::context::create_texture_sampler() noexcept -> void {
         "creat texture sampler failed");
 }
 
-
 inline constexpr auto ulx::context::update_textures() noexcept -> void {
     m_texture_pushtag = false;
 
@@ -1339,7 +1362,7 @@ inline constexpr auto ulx::context::update_textures() noexcept -> void {
             tex_reqsize += texmem_reqs.size;
         }
 
-        m_texsize = tex_reqsize *= 1.5;
+        m_texsize = tex_reqsize * 1.5;
         m_texbuf = vkc::buffer(m_physical_device, m_device, m_texsize,
             VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
             VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
@@ -1452,29 +1475,6 @@ inline constexpr auto ulx::context::save_texture_caches() noexcept -> void {
     doc.SetObject();
     auto& alloc = doc.GetAllocator();
 
-    Value bitmap(kObjectType);
-        for (auto& cache : m_bitmap_cache) {
-            u32 idx = cache.second.get<0>();
-            pixmap& pm = m_tex_pixmaps[idx];
-            if (pm.w() != 2048 || pm.h() != 2048)
-                continue;
-
-            ats::uv uv = cache.second.get<1>();
-
-            Value value(kArrayType);
-                value.PushBack(idx, alloc);
-                point pos = uv.get<0>();
-                value.PushBack(pos.x(), alloc);
-                value.PushBack(pos.y(), alloc);
-                size sz = uv.get<1>();
-                value.PushBack(sz.w(), alloc);
-                value.PushBack(sz.h(), alloc);
-
-            Value key(cache.first.str().cstr(), alloc);
-            bitmap.AddMember(key, value, alloc);
-        }
-    doc.AddMember("bitmap", bitmap, alloc);
-
     Value vector(kArrayType);
         for (auto& cache : m_vector_cache) {
             u32 idx = cache.second.get<0>();
@@ -1580,19 +1580,6 @@ inline constexpr auto ulx::context::read_cache() noexcept -> void {
 
             m_tex_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
             return;
-        }
-
-        if (doc.HasMember("bitmap") && doc["bitmap"].IsObject()) {
-            auto bitmap_obj = doc["bitmap"].GetObject();
-            for (auto& member : bitmap_obj) {
-                Value& arr = member.value;
-                u32 idx = arr[0].GetUint();
-                point pos(arr[1].GetFloat(), arr[2].GetFloat());
-                size sz(arr[3].GetFloat(), arr[4].GetFloat());
-                ats::uv uv = {pos, sz};
-                ats::idx cache_entry = {idx, uv};
-                m_bitmap_cache[path(member.name.GetString())] = cache_entry;
-            }
         }
 
         if (doc.HasMember("vector") && doc["vector"].IsArray()) {

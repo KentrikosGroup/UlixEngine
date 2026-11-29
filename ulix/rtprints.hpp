@@ -29,7 +29,7 @@ namespace ulx {
     }
 
     template<typename... t_args>
-    inline static constexpr auto rtfmtarg(stablestream<256>& ss, u64 idx, const t_args&... args) noexcept -> void {
+    inline static constexpr auto rtfmtarg(stablestream<512>& ss, u64 idx, const t_args&... args) noexcept -> void {
         u64 i = 0;
         ([&](const auto& arg) {
             if (i == idx) {
@@ -39,10 +39,10 @@ namespace ulx {
     }
 
     template<typename... t_args>
-    inline static constexpr auto rtformat(strvw fmt, const t_args&... args) noexcept -> stablestr<256> {
+    inline static constexpr auto rtformat(strvw fmt, const t_args&... args) noexcept -> stablestr<512> {
         u64 argi = 0;
 
-        stablestream<256> ss;
+        stablestream<512> ss;
         for (u64 i = 0; i < fmt.length(); i++) {
             if (fmt[i] == '{' && fmt[i+1] == '}') {
                 rtfmtarg(ss, argi++, args...);

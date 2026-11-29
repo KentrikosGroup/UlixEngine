@@ -132,12 +132,16 @@ inline auto ulx::context::push_element(
     f32 y = wfn::physical(pos.y(), m_mainwin_dpi);
     f32 width = wfn::physical(siz.width(), m_mainwin_dpi);
     f32 height = wfn::physical(siz.height(), m_mainwin_dpi);
-    glm::vec2 half_size = {width / 2.0f, height / 2.0f};
-    glm::vec2 center = {x + half_size.x + 0.5f, m_mainwin_height - (y + half_size.y) + 0.5f};
-    glm::vec2 top_left = center - half_size;
-    glm::vec2 top_right = {center.x + half_size.x, center.y - half_size.y};
-    glm::vec2 bottom_right = center + half_size;
-    glm::vec2 bottom_left = {center.x - half_size.x, center.y + half_size.y};
+    f32 half_width = width * 0.5f;
+    f32 half_height = height * 0.5f;
+    glm::vec2 half_size = {half_width, half_height};
+    glm::vec2 center = {x + half_width + 0.5f, m_mainwin_height - (y + half_height) + 0.5f};
+    f32 center_x = center.x;
+    f32 center_y = center.y;
+    glm::vec2 top_left = {center_x - half_width, center_y - half_height};
+    glm::vec2 top_right = {center_x + half_width, center_y - half_height};
+    glm::vec2 bottom_right = {center_x + half_width, center_y + half_height};
+    glm::vec2 bottom_left = {center_x - half_width, center_y + half_height};
     glm::vec4 background_color_vec = __uii::vkalg::color_to_vec4(background_color);
     glm::vec4 border_color_vec = __uii::vkalg::color_to_vec4(border_color);
 

@@ -29,10 +29,12 @@ namespace ulx {
         
         // texture caches
         private:
-            hashmap<element::texture::bitmap, ats::idx> m_bitmap_cache;
+            hashmap<u64, ats::idx>                      m_bitmap_cache;
             hashmap<element::texture::vector, ats::idx> m_vector_cache;
             hashmap<element::texture::text, ats::idx>   m_font_cache;
             uset<u64>                                   m_pending_indices;
+            vec<u64>                                    m_free_texture_slots;
+            
 
             u32 m_atlas_x = 0,
                 m_atlas_y = 0;
@@ -45,6 +47,7 @@ namespace ulx {
             u32 m_staging_atlas_height = 0;
 
             constexpr auto save_texture_caches() noexcept -> void;
+            constexpr auto cleanup_released_images() noexcept -> void;
 
         // tick callback & configs
         public: using tickcallback = callback<void(context&, u64)>;

@@ -21,14 +21,14 @@ namespace ulx {
         public: inline constexpr auto read_str() const noexcept -> str {
             std::ifstream file_handle = std::ifstream(m_path.cstr());
             if (!file_handle.is_open()) return {};
-            
+
             return ulx::str(std::istreambuf_iterator<char>(file_handle), std::istreambuf_iterator<char>());
         }
 
         public: inline constexpr auto read_bytes() const noexcept -> bytes {
             std::ifstream file_handle = std::ifstream(m_path.cstr(), std::ios::binary);
             if (!file_handle.is_open()) return {};
-            
+
             return bytes(std::istreambuf_iterator<char>(file_handle), std::istreambuf_iterator<char>());
         }
 
@@ -138,7 +138,7 @@ namespace ulx {
 
 namespace std {
     template<> struct hash<ulx::path> {
-        size_t operator()(const ulx::path& p) const noexcept {
+        inline constexpr auto operator()(const ulx::path& p) const noexcept -> ulx::u64 {
             return ulx::make_hash(p.str());
         }
     };

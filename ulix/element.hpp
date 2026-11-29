@@ -12,6 +12,7 @@
 #include <ulix/align.hpp>
 #include <ulix/pack.hpp>
 #include <ulix/path.hpp>
+#include <ulix/__inside_impl/texture_image_manager.hpp>
 
 #define ulx_lambda_when (ulx::element& slf)
 #define ulx_lambda_else (ulx::element& slf)
@@ -21,7 +22,7 @@ namespace ulx {
     class element {
         public: struct texture final {
             using none = std::monostate;
-            using bitmap = path;
+            using bitmap = image;
             using vector = pack<path, size>;
             using text = pack<u8char, font>;
             using variant = std::variant<none, bitmap, vector, text>;
@@ -59,7 +60,6 @@ namespace ulx {
         cursor    m_curs      = arrowcur;
         vm::vec4 m_data      = {1.0f, 0, 1, 0};
         bool      m_is_shadow = false;
-        bool      m_staging = false;
 
         public: inline constexpr element() noexcept = default;
         public: inline constexpr element(strvw id) noexcept: m_id(id) {}
@@ -134,46 +134,37 @@ namespace ulx {
             return *this;
         }
 
-        public: inline constexpr auto staging() noexcept -> element& {
-            m_staging = true;
-            return *this;
-        }
-
-        public: template<typename t_bitmap_path>
-            requires expect<t_bitmap_path, path>
-        inline constexpr auto tex(t_bitmap_path&& bitmap, bool staging = false, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) noexcept -> element& {
-            m_texture.emplace<texture::bitmap>(std::forward<t_bitmap_path>(bitmap));
+        public: template<typename t_bitmap_image>
+            requires expect<t_bitmap_image, image>
+        inline constexpr auto tex(t_bitmap_image&& image, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) noexcept -> element& {
+            m_texture.emplace<texture::bitmap>(std::forward<t_bitmap_image>(image));
             m_data = {sigma, f32(radius), f32(taps), 0};
-            m_staging = staging;
             return *this;
         }
 
         public: template<typename t_svg_path, typename t_size>
             requires expect<t_svg_path, path> && expect<t_size, ulx::size>
-        inline constexpr auto tex(t_svg_path&& svg, t_size&& size, bool staging = false) noexcept -> element& {
+        inline constexpr auto tex(t_svg_path&& svg, t_size&& size) noexcept -> element& {
             m_size = std::forward<t_size>(size);
             m_texture.emplace<texture::vector>(std::forward<t_svg_path>(svg), m_size);
-            m_staging = staging;
             return *this;
         }
 
         public: template<typename t_svg_path>
             requires expect<t_svg_path, path>
-        inline constexpr auto icon(strvw id, t_svg_path&& svg, const ulx::size& s, bool staging = false) noexcept -> element& {
+        inline constexpr auto icon(strvw id, t_svg_path&& svg, const ulx::size& s) noexcept -> element& {
             return child(element()
                     .back(color::empty())
                     .size(s)
                     .pos(point::center_to(s, m_size))
                     .tex(std::forward<t_svg_path>(svg), s)
-                    .when(staging, [] ulx_lambda_when { slf.staging(); })
             );
         }
 
         public: template<typename t_font>
             requires expect<t_font, font>
-        inline constexpr auto tex(u8char chr, t_font&& font = {}, bool staging = false) noexcept -> element& {
+        inline constexpr auto tex(u8char chr, t_font&& font = {}) noexcept -> element& {
             m_texture.emplace<texture::text>(chr, std::forward<t_font>(font));
-            m_staging = staging;
             return *this;
         }
 
@@ -274,7 +265,6 @@ namespace ulx {
         public: inline constexpr auto get_data() const noexcept -> const vm::vec4& { return m_data; }
         public: inline constexpr auto is_shadow() const noexcept -> bool { return m_is_shadow; }
         public: inline constexpr auto get_shadows() noexcept -> vec<element>& { return m_shadows; }
-        public: inline constexpr auto is_staging() const noexcept -> bool { return m_staging; }
     };
 }
 
