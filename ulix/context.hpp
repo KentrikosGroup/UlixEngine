@@ -120,7 +120,7 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
             resuv = idx.get<1>();
 
             ulx::size uvsiz = resuv.get<1>();
-            constexpr f32 scale = (std::same_as<T, element::texture::bitmap>)? 2048.0f : 1024.0f;
+            constexpr f32 scale = (std::same_as<T, element::texture::bitmap> || std::same_as<T, element::texture::text>)? 2048.0f : 1024.0f;
             if (siz.w() == -1) siz = { wfn::logical(uvsiz.w() * scale), siz.h() };
             if (siz.h() == -1) siz = { siz.w(), wfn::logical(uvsiz.h() * scale) };
         }
@@ -145,7 +145,7 @@ inline constexpr auto ulx::context::push_element(
     f32 half_width = width * 0.5f;
     f32 half_height = height * 0.5f;
     vm::vec2 half_size = {half_width, half_height};
-    vm::vec2 center = {x + half_width + 0.5f, m_mainwin_height - (y + half_height) + 0.5f};
+    vm::vec2 center = {x + half_width, m_mainwin_height - (y + half_height)};
     f32 center_x = center.x;
     f32 center_y = center.y;
     vm::vec2 top_left = {center_x - half_width, center_y - half_height};
@@ -590,7 +590,10 @@ inline constexpr auto ulx::context::exec() noexcept -> int {
             if (msg.message == WM_QUIT) return msg.wParam;
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
-        } else render_frame();
+        } else {
+            render_frame();
+            Sleep(0);
+        }
     }
 
     return 0;

@@ -37,42 +37,7 @@ void normal_element() {
     vec4 tex_color = texture(u_textures[fragment_tex_index], fragment_uv);
     switch (fragment_elemtype) {
         case charelem: {
-            vec2 tex_size = textureSize(u_textures[fragment_tex_index], 0);
-            vec2 inv_tex_size = 1.0 / tex_size;
-
-            float t0 = texture(u_textures[fragment_tex_index], fragment_uv - vec2(inv_tex_size.x * 2.0, 0.0)).r;
-            float t1 = texture(u_textures[fragment_tex_index], fragment_uv - vec2(inv_tex_size.x, 0.0)).r;
-            float t2 = tex_color.r;
-            float t3 = texture(u_textures[fragment_tex_index], fragment_uv + vec2(inv_tex_size.x, 0.0)).r;
-            float t4 = texture(u_textures[fragment_tex_index], fragment_uv + vec2(inv_tex_size.x * 2.0, 0.0)).r;
-
-            const float w0 = 0.274;
-            const float w1 = 0.452;
-            const float w2 = 0.274;
-
-            float c  = w0 * t1 + w1 * t2 + w2 * t3;
-            float cl = w0 * t0 + w1 * t1 + w2 * t2;
-            float cr = w0 * t2 + w1 * t3 + w2 * t4;
-
-            float edge = (cr - cl) * 0.35;
-            float edge_mask = c * (1.0 - c) * 4.0;
-            edge_mask = clamp(edge_mask * edge_mask, 0.0, 1.0);
-
-            float strength = 1.8;
-            float r = clamp(c - edge * edge_mask * strength, 0.0, 1.0);
-            float g = c;
-            float b = clamp(c + edge * edge_mask * strength, 0.0, 1.0);
-
-            vec3 subpixel = vec3(r, g, b);
-            const vec3 LUMA = vec3(0.229, 0.687, 0.084);
-            float luma = dot(subpixel, LUMA);
-            subpixel = mix(subpixel, vec3(luma), 0.12);
-
-            subpixel = pow(subpixel, vec3(1.0 / 1.5));
-            subpixel = clamp((subpixel - 0.49) * 1.21 + 0.49, 0.0, 1.0);
-
-            float alpha = max(max(subpixel.r, subpixel.g), subpixel.b);
-            tex_color = vec4(subpixel * fragment_data.rgb, alpha * fragment_data.a);
+            tex_color = vec4(fragment_data.rgb, tex_color.a * fragment_data.a);
             break;
         } case svgelem: {
             tex_color.rgb /= max(tex_color.a, 1e-7);

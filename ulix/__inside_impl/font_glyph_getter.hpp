@@ -24,6 +24,8 @@ namespace ulx::fgg {
     inline static FT_Library ft_library = nullptr;
     inline static auto init_freetype = []() constexpr noexcept -> std::nullptr_t {
         FT_Error error_code = FT_Init_FreeType(&ft_library);
+
+        FT_Library_SetLcdFilter(ft_library, FT_LCD_FILTER_LIGHT);
         log::uassert(error_code == 0, "initialize freetype library failed, error code: {}", error_code);
         return nullptr;
     }();
@@ -64,7 +66,7 @@ namespace ulx::fgg {
         if (error_code != 0)
             return nullptr;
 
-        error_code = FT_Set_Char_Size(face, 0, font.get_size() * 128.0f, 0, 0);
+        error_code = FT_Set_Char_Size(face, 0, font.get_size() * 64.0f, 0, 0);
         if (error_code != 0)
             return nullptr;
 
@@ -126,61 +128,69 @@ namespace ulx::fgg {
     inline static constexpr auto layout_char(const u8char& chr, const font& font) noexcept -> pack<vec<u8>, u32, u32> {
         FT_Face face = load_face(font);
         if (!face) return { {4}, 1, 1 };
-
+    
         u32 codepoint = get_codepoint(chr);
         FT_UInt glyph_index = FT_Get_Char_Index(face, codepoint);
         if (glyph_index == 0) glyph_index = FT_Get_Char_Index(face, 0x25AF);
-
-        FT_Int32 load_flags = FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL;
-
+    
+        FT_Int32 load_flags = FT_LOAD_RENDER | FT_LOAD_TARGET_LCD | FT_LOAD_NO_BITMAP;
+    
         FT_Error error_code = FT_Load_Glyph(face, glyph_index, load_flags);
-        if (error_code != 0) return {};
-
+        if (error_code != 0) return { {4}, 1, 1 };
+    
         FT_GlyphSlot slot = face->glyph;
         FT_Bitmap& bitmap = slot->bitmap;
-
+    
         f32 ascender_px = static_cast<f32>((face->size->metrics.ascender) / 64.0f);
         f32 descender_px = static_cast<f32>((-face->size->metrics.descender) / 64.0f);
         f32 box_height = ascender_px + descender_px;
-
+    
         f32 bitmap_top = slot->bitmap_top;
         f32 bitmap_left = slot->bitmap_left;
         f32 glyph_y_in_box = ascender_px - bitmap_top;
-
+    
         bool is_fullwidth = is_fullwidth_punct(codepoint);
         f32 advance = slot->metrics.horiAdvance / 64.0f;
         if (is_fullwidth) advance = advance * 2.0f / 3.0f;
-
-        f32 box_width = advance;
-        bytes pixels(box_width * box_height * 4, 0);
-        for (int y = 0; y < bitmap.rows; y++) {
-            f32 box_y = glyph_y_in_box + y;
-            if (box_y < 0 || box_y >= box_height) continue;
-
-            for (int x = 0; x < bitmap.width; x++) {
-                f32 box_x = bitmap_left + x;
-                if (box_x < 0 || box_x >= box_width) continue;
-
-                u8 coverage = bitmap.buffer[y * bitmap.pitch + x];
-                u64 idx = (u64(box_y) * u64(box_width) + u64(box_x)) * 4;
-
-                pixels[idx + 0] = coverage;
-                pixels[idx + 1] = coverage;
-                pixels[idx + 2] = coverage;
-                pixels[idx + 3] = coverage;
+    
+        u32 pixel_width = bitmap.width / 3;
+        u32 box_width = std::ceil(std::max(advance, bitmap_left + (f32)pixel_width));
+        u32 box_height_u = std::ceil(box_height);
+    
+        vec<u8> pixels(box_width * box_height_u * 4, 0);
+        u32 base_x = std::floor(bitmap_left);
+        u32 base_y = std::floor(glyph_y_in_box);
+    
+        for (u32 y = 0; y < bitmap.rows; y++) {
+            u32 by = base_y + y;
+            if (by < 0 || by >= box_height_u) continue;
+            for (u32 x = 0; x < pixel_width; x++) {
+                u32 bx = base_x + x;
+                if (bx < 0 || bx >= box_width) continue;
+    
+                u8 r = bitmap.buffer[y * bitmap.pitch + x * 3 + 0];
+                u8 g = bitmap.buffer[y * bitmap.pitch + x * 3 + 1];
+                u8 b = bitmap.buffer[y * bitmap.pitch + x * 3 + 2];
+                u8 a = std::max({r, g, b});
+    
+                u64 idx = (by * box_width + bx) * 4;
+                pixels[idx + 0] = 255;
+                pixels[idx + 1] = 255;
+                pixels[idx + 2] = 255;
+                pixels[idx + 3] = a;
             }
         }
-
-        return { std::move(pixels), u32(box_width), u32(box_height) };
+    
+        return { std::move(pixels), box_width, box_height_u };
     }
-
+    
     inline static constexpr auto compute_metrics(const font& font) noexcept -> pack<f32, f32, f32> {
         f32 size = font.get_size();
         FT_Face face = load_face(font.make(wfn::physical(size)));
         if (!face) return {size / 2.0f, size / 2.0f, size};
         
-        f32 ascent  = (face->size->metrics.ascender) / 128.0f;
-        f32 descent = (-face->size->metrics.descender) / 128.0f;
+        f32 ascent  = (face->size->metrics.ascender) / 64.0f;
+        f32 descent = (-face->size->metrics.descender) / 64.0f;
         f32 line_h  = ascent + descent;
         return {ascent, descent, line_h};
     }
