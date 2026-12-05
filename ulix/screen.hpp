@@ -5,8 +5,8 @@
 
 namespace ulx::screen {
     inline static constexpr auto size() noexcept -> ulx::size { 
-        return { wfn::logical(wfn::screen_physical_width()), 
-                 wfn::logical(wfn::screen_physical_height()) }; 
+        return { wfn::logical(GetSystemMetrics(SM_CXSCREEN)), 
+                 wfn::logical(GetSystemMetrics(SM_CYSCREEN)) }; 
     }
     inline static constexpr auto w() noexcept -> ulx::f32 { return size().w(); }
     inline static constexpr auto h() noexcept -> ulx::f32 { return size().h(); }

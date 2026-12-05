@@ -23,7 +23,7 @@ namespace ulx {
         public: struct texture final {
             using none = std::monostate;
             using bitmap = image;
-            using vector = pack<path, size>;
+            using vector = svg;
             using text = pack<u8char, font>;
             using variant = std::variant<none, bitmap, vector, text>;
         };
@@ -134,34 +134,39 @@ namespace ulx {
             return *this;
         }
 
-        public: template<typename t_bitmap_image>
-            requires expect<t_bitmap_image, image>
-        inline constexpr auto tex(t_bitmap_image&& image, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) noexcept -> element& {
-            m_texture.emplace<texture::bitmap>(std::forward<t_bitmap_image>(image));
+        public: template<typename t_image>
+            requires expect<t_image, image>
+        inline constexpr auto tex(t_image&& image, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) noexcept -> element& {
+            m_texture.emplace<texture::bitmap>(std::forward<t_image>(image));
             m_data = {sigma, f32(radius), f32(taps), 0};
             return *this;
         }
 
-        public: template<typename t_svg_path, typename t_size>
-            requires expect<t_svg_path, path> && expect<t_size, ulx::size>
-        inline constexpr auto tex(t_svg_path&& svg, t_size&& size) noexcept -> element& {
-            m_size = std::forward<t_size>(size);
-            m_texture.emplace<texture::vector>(std::forward<t_svg_path>(svg), m_size);
+        public: template<typename t_svg>
+            requires expect<t_svg, svg>
+        inline constexpr auto tex(t_svg&& svg) noexcept -> element& {
+            m_texture.emplace<texture::vector>(std::forward<t_svg>(svg));
             return *this;
         }
 
-        public: template<typename t_svg_path>
-            requires expect<t_svg_path, path>
-        inline constexpr auto icon(strvw id, t_svg_path&& svg, const ulx::size& s) noexcept -> element& {
-            return child(element()
+        public: template<typename t_path>
+            requires expect<t_path, path>
+        inline constexpr auto icon(t_path&& svg, const ulx::size& sz) noexcept -> element& {
+            return icon(std::forward<t_path>(svg), sz.w(), sz.h());
+        }
+
+        public: template<typename t_path>
+            requires expect<t_path, path>
+        inline constexpr auto icon(t_path&& svg, f32 w, f32 h) noexcept -> element& {
+            return child(element("icon")
                     .back(color::empty())
-                    .size(s)
-                    .pos(point::center_to(s, m_size))
-                    .tex(std::forward<t_svg_path>(svg), s)
+                    .size(w, h)
+                    .pos(point::center_to({ w, h }, m_size))
+                    .tex(ulx::svg(std::forward<t_path>(svg), w, h))
             );
         }
 
-        public: template<typename t_font>
+        public: template<typename t_font = font>
             requires expect<t_font, font>
         inline constexpr auto tex(u8char chr, t_font&& font = {}) noexcept -> element& {
             m_texture.emplace<texture::text>(chr, std::forward<t_font>(font));
@@ -271,7 +276,7 @@ namespace ulx {
 namespace std {
     template<> struct hash<ulx::element::texture::vector> {
         size_t operator()(const ulx::element::texture::vector& v) const noexcept {
-            return make_hash(v.get<0>(), v.get<1>());
+            return make_hash(v.get_path(), v.get_size());
         }
     };
 

@@ -7,6 +7,7 @@
 #include <ulix/size.hpp>
 #include <ulix/stablestr.hpp>
 #include <ulix/types.hpp>
+#include <ulix/svg.hpp>
 #include <ulix/__inside_impl/font_glyph_getter.hpp>
 #include <ulix/__inside_impl/pixmap_decodes.hpp>
 #include <ulix/__inside_impl/svg_decodes.hpp>
@@ -19,11 +20,10 @@ namespace ulx {
         u64 m_size;
         vec<u8> m_pixels;
 
-        public: inline constexpr pixmap() noexcept = default;
         public: inline constexpr pixmap(vec<u8> pixels, u32 width, u32 height) noexcept: m_pixels(pixels), m_width(width), m_height(height), m_size(pixels.size()) {}
         public: inline constexpr pixmap(u32 width, u32 height) noexcept: m_pixels(width * height * 4, 0), m_width(width), m_height(height), m_size(width * height * 4) {}
 
-        public: inline constexpr pixmap(const path& bitmap) noexcept {
+        public: inline explicit constexpr pixmap(const path& bitmap) noexcept {
             auto decoded = pds::decode(bitmap);
             m_pixels = decoded.get<0>();
             m_width = decoded.get<1>();
@@ -31,15 +31,15 @@ namespace ulx {
             m_size = m_pixels.size();
         }
 
-        public: inline constexpr pixmap(const path& svg, const size& size) noexcept {
-            auto generated = sds::generate(svg, size.w(), size.h());
+        public: inline explicit constexpr pixmap(const svg& svg) noexcept {
+            auto generated = sds::generate(svg.get_path(), svg.get_size().w(), svg.get_size().h());
             m_pixels = generated.get<0>();
             m_width = generated.get<1>();
             m_height = generated.get<2>();
             m_size = m_pixels.size();
         }
 
-        public: inline constexpr pixmap(const u8char& c, const font& font = {}) noexcept {
+        public: inline explicit constexpr pixmap(const u8char& c, const font& font = {}) noexcept {
             auto layouted = fgg::layout_char(c, font);
             m_pixels = layouted.get<0>();
             m_width = layouted.get<1>();

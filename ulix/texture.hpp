@@ -12,10 +12,10 @@ namespace ulx {
             this->id(id).tex(std::forward<t_bitmappath>(bitmap), sigma, radius, taps).size(ulx::size::autos());
         }
 
-        public: template<typename t_svgpath, typename t_size>
-            requires expect<t_svgpath, path> && expect<t_size, ulx::size>
-        inline constexpr texture(strvw id, t_svgpath&& svg, t_size&& size) noexcept {
-            this->id(id).tex(std::forward<t_svgpath>(svg), std::forward<t_size>(size));
+        public: template<typename t_svg>
+            requires expect<t_svg, svg>
+        inline constexpr texture(strvw id, t_svg&& svg) noexcept {
+            this->id(id).tex(std::forward<t_svg>(svg)).size(ulx::size::autos());
         }
     };
 }

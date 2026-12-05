@@ -64,7 +64,7 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                         tex_idx = m_free_texture_slots.back();
                         m_free_texture_slots.pop_back();
                         if (tex_idx >= m_tex_pixmaps.size()) {
-                            m_tex_pixmaps.resize(tex_idx + 1);
+                            m_tex_pixmaps.resize(tex_idx + 1, pixmap(0, 0));
                         }
                         m_tex_pixmaps[tex_idx] = arg.pm();
                     } else {
@@ -83,12 +83,9 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                     idx = it->second;
                 else {
                     element::texture::vector vecarg = arg;
-                    f32 width = vecarg.get<1>().w();
-                    f32 height = vecarg.get<1>().h();
-                    f32 physical_width = wfn::physical(width);
-                    f32 physical_height = wfn::physical(height);
+                    vecarg = svg(vecarg.get_path(), wfn::physical(vecarg.get_size()));
 
-                    auto pm = pixmap(vecarg.get<0>(), { physical_width, physical_height });
+                    auto pm = pixmap(vecarg);
                     idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
                         m_atlas_x, m_atlas_y, m_atlas_height, pm);
 
@@ -573,15 +570,15 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
 
 inline constexpr ulx::context::context(const appinfo& application_info, const wininfo& window_info, const renderinfo& render_info) noexcept {
     m_cache_path = application_info.get_cachedir();
+    m_tex_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
+    
     create_window(window_info, application_info);
-    read_cache();
     create_vulkan_objects(application_info, render_info);
     create_d3d_objects();
 }
 
 inline constexpr ulx::context::~context() noexcept {
     destroy_vulkan_objects();
-    save_texture_caches();
 }
 
 inline constexpr auto ulx::context::exec() noexcept -> int {
@@ -1455,190 +1452,6 @@ inline constexpr auto ulx::context::create_textures() noexcept -> VkDeviceSize {
     }
 
     return size;
-}
-
-inline constexpr auto ulx::context::save_texture_caches() noexcept -> void {
-    vec<std::future<void>> pending_save_tasks;
-    u32 i = 0;
-    for (auto& pixmap : m_tex_pixmaps) {
-        if (i != 0 && (pixmap.w() != 2048 || pixmap.h() != 2048)) {
-            i++;
-            continue;
-        }
-        pending_save_tasks.push_back(std::async(std::launch::async, [&pixmap, i, this]() {
-            pixmap.savepng(m_cache_path.with("texture_cache_" + pathstr::from(i) + ".png"));
-        }));
-        i++;
-    }
-
-    using namespace rapidjson;
-    path cache_file_path = m_cache_path.with("texture_cache.json");
-
-    Document doc;
-    doc.SetObject();
-    auto& alloc = doc.GetAllocator();
-
-    Value vector(kArrayType);
-        for (auto& cache : m_vector_cache) {
-            u32 idx = cache.second.get<0>();
-            pixmap& pm = m_tex_pixmaps[idx];
-            if (pm.w() != 2048 || pm.h() != 2048)
-                continue;
-
-            Value key(kArrayType);
-                path ps = cache.first.get<0>();
-                size sz2 = cache.first.get<1>();
-                Value vp(ps.str().cstr(), alloc);
-                key.PushBack(vp, alloc);
-                key.PushBack(sz2.w(), alloc);
-                key.PushBack(sz2.h(), alloc);
-            vector.PushBack(key, alloc);
-
-            ats::uv uv = cache.second.get<1>();
-            Value value(kArrayType);
-                value.PushBack(idx, alloc);
-                point pos = uv.get<0>();
-                value.PushBack(pos.x(), alloc);
-                value.PushBack(pos.y(), alloc);
-                size sz = uv.get<1>();
-                value.PushBack(sz.w(), alloc);
-                value.PushBack(sz.h(), alloc);
-            vector.PushBack(value, alloc);
-        }
-    doc.AddMember("vector", vector, alloc);
-
-    Value font_(kArrayType);
-        for (auto& cache : m_font_cache) {
-            u32 idx = cache.second.get<0>();
-            pixmap& pm = m_tex_pixmaps[idx];
-            if (pm.w() != 2048 || pm.h() != 2048)
-                continue;
-
-            Value entry(kArrayType);
-            Value char_val(cache.first.get<0>().cstr(), alloc);
-            entry.PushBack(char_val, alloc);
-
-            font f = cache.first.get<1>();
-            Value font_name(f.get_path().str().cstr(), alloc);
-            entry.PushBack(font_name, alloc);
-            entry.PushBack(f.get_size(), alloc);
-            entry.PushBack(cache.second.get<0>(), alloc);
-
-            ats::uv uv = cache.second.get<1>();
-            point pos = uv.get<0>();
-            size sz = uv.get<1>();
-            entry.PushBack(pos.x(), alloc);
-            entry.PushBack(pos.y(), alloc);
-            entry.PushBack(sz.w(), alloc);
-            entry.PushBack(sz.h(), alloc);
-
-            font_.PushBack(entry, alloc);
-        }
-    doc.AddMember("font", font_, alloc);
-
-
-    Value atlas_cfg(kObjectType);
-        atlas_cfg.AddMember("current_atlas_index", Value().SetUint(m_atlas_index), alloc);
-        atlas_cfg.AddMember("current_atlas_x", Value().SetUint(m_atlas_x), alloc);
-        atlas_cfg.AddMember("current_atlas_y", Value().SetUint(m_atlas_y), alloc);
-        atlas_cfg.AddMember("current_atlas_max_height", Value().SetUint(m_atlas_height), alloc);
-    doc.AddMember("atlas_cfg", atlas_cfg, alloc);
-
-    doc.AddMember("system_dpi", wfn::system_dpi, alloc);
-
-    StringBuffer buffer;
-    PrettyWriter<StringBuffer> writer(buffer);
-    doc.Accept(writer);
-    cache_file_path.write(str(buffer.GetString(), buffer.GetSize()));
-
-    for (auto& task : pending_save_tasks) {
-        task.get();
-    }
-}
-
-inline constexpr auto ulx::context::read_cache() noexcept -> void {
-    using namespace rapidjson;
-
-    vec<std::future<pixmap>> pending_read_tasks;
-    for (u32 i = 0;; i++) {
-        path tex_path = m_cache_path.with("texture_cache_" + pathstr::from(i) + ".png");
-        if (!tex_path.exists()) break;
-
-        pending_read_tasks.push_back(
-            std::async(std::launch::async, [path = std::move(tex_path)]() -> pixmap {
-                return pixmap(path);
-            })
-        );
-    }
-
-    path json_path = m_cache_path.with("texture_cache.json");
-    if (json_path.exists()) {
-        Document doc;
-        str json_str = json_path.read_str();
-        doc.Parse(json_str.c_str());
-
-        if (doc.HasParseError() || !doc.IsObject() ||
-           !doc.HasMember("system_dpi") || !doc["system_dpi"].IsUint() ||
-            doc["system_dpi"] != wfn::system_dpi) {
-
-            m_tex_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
-            return;
-        }
-
-        if (doc.HasMember("vector") && doc["vector"].IsArray()) {
-            auto vec_arr = doc["vector"].GetArray();
-            for (size_t i = 0; i + 1 < vec_arr.Size(); i += 2) {
-                Value& key_arr = vec_arr[i];
-                Value& val_arr = vec_arr[i + 1];
-
-                path ps(key_arr[0].GetString());
-                size sz2(key_arr[1].GetFloat(), key_arr[2].GetFloat());
-                element::texture::vector key = {ps, sz2};
-
-                u32 idx = val_arr[0].GetUint();
-                point pos(val_arr[1].GetFloat(), val_arr[2].GetFloat());
-                size sz(val_arr[3].GetFloat(), val_arr[4].GetFloat());
-                ats::uv uv = {pos, sz};
-                ats::idx cache_entry = {idx, uv};
-                m_vector_cache[key] = cache_entry;
-            }
-        }
-
-        if (doc.HasMember("font") && doc["font"].IsArray()) {
-            auto font_arr = doc["font"].GetArray();
-
-            for (size_t i = 0; i < font_arr.Size(); i++) {
-                Value& entry = font_arr[i];
-
-                u8char ch(entry[0].GetString());
-                font f(entry[1].GetString(), entry[2].GetFloat());
-
-                element::texture::text key = {ch, f};
-
-                u32 idx = entry[3].GetUint();
-                point pos(entry[4].GetFloat(), entry[5].GetFloat());
-                size sz(entry[6].GetFloat(), entry[7].GetFloat());
-
-                ats::uv uv = {pos, sz};
-                ats::idx cache_entry = {idx, uv};
-                m_font_cache[key] = cache_entry;
-            }
-        }
-
-        if (doc.HasMember("atlas_cfg") && doc["atlas_cfg"].IsObject()) {
-            auto& cfg = doc["atlas_cfg"];
-            m_atlas_index = cfg["current_atlas_index"].GetUint();
-            m_atlas_x = cfg["current_atlas_x"].GetUint();
-            m_atlas_y = cfg["current_atlas_y"].GetUint();
-            m_atlas_height = cfg["current_atlas_max_height"].GetUint();
-        }
-    }
-
-    if (pending_read_tasks.empty()) {
-        m_tex_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
-        return;
-    } for (auto& task : pending_read_tasks)
-        m_tex_pixmaps.push_back(task.get());
 }
 
 inline constexpr auto ulx::context::create_swapchain() noexcept -> void {

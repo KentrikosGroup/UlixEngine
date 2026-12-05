@@ -26,7 +26,7 @@ namespace ulx {
     class context final {
         // constexpr members
         inline static constexpr u32 m_max_frames = 2;
-        
+
         // texture caches
         private:
             hashmap<u64, ats::idx>                      m_bitmap_cache;
@@ -34,7 +34,7 @@ namespace ulx {
             hashmap<element::texture::text, ats::idx>   m_font_cache;
             uset<u64>                                   m_pending_indices;
             vec<u64>                                    m_free_texture_slots;
-            
+
 
             u32 m_atlas_x = 0,
                 m_atlas_y = 0;
@@ -46,7 +46,6 @@ namespace ulx {
             u32 m_staging_atlas_index = 0;
             u32 m_staging_atlas_height = 0;
 
-            constexpr auto save_texture_caches() noexcept -> void;
             constexpr auto clear_released_images() noexcept -> void;
 
         // tick callback & configs
@@ -97,7 +96,6 @@ namespace ulx {
                 const element::event::pressed& pressed_event,
                 const element::event::released& released_event,
                 const element::event::hovered& hovered_event) noexcept -> bool;
-            constexpr auto read_cache() noexcept -> void;
 
         // window handle & window configs & native window states
         private:
