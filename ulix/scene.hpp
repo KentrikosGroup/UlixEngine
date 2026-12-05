@@ -19,7 +19,6 @@ namespace ulx {
             requires ulx::expect<t_element, element>
         inline constexpr auto child(t_element&& element) noexcept -> scene& {
             m_elements.push_back(std::forward<t_element>(element));
-
             return *this;
         }
 
