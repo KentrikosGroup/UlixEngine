@@ -1,5 +1,5 @@
 #pragma once
-#include "types.hpp"
+#include <ulix/types.hpp>
 
 namespace ulx {
     enum align: ulx::u8 {

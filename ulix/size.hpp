@@ -21,8 +21,12 @@ namespace ulx {
         public: inline static constexpr auto fulls() noexcept -> size { return {-2.0f, -2.0f}; }
             
         public: inline constexpr auto operator==(const size& other) const noexcept -> bool { return m_w == other.m_w && m_h == other.m_h; }
-        public: inline constexpr auto operator*(const size& sz) const noexcept -> size { return { m_w * sz.w(), m_h * sz.h() }; }
-        public: inline constexpr auto operator*(f32 x) const noexcept -> size { return { m_w * x, m_h * x }; }
+        public: inline constexpr auto operator*(const size& sz)     const noexcept -> size { return { m_w * sz.w(), m_h * sz.h() }; }
+        public: inline constexpr auto operator*(f32 x)              const noexcept -> size { return { m_w * x, m_h * x }; }
+        public: inline constexpr auto operator+(const size& sz)     const noexcept -> size { return { m_w + sz.w(), m_h + sz.h() }; }
+        public: inline constexpr auto operator+(f32 x)              const noexcept -> size { return { m_w + x, m_h + x }; }
+        public: inline constexpr auto operator-(const size& sz)     const noexcept -> size { return { m_w - sz.w(), m_h - sz.h() }; }
+        public: inline constexpr auto operator-(f32 x)              const noexcept -> size { return { m_w - x, m_h - x }; }
     };
 }
 

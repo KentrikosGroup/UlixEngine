@@ -1,5 +1,4 @@
 #pragma once
-#include <cmath>
 
 namespace ulx {
     inline static constexpr float in2(float t) noexcept {

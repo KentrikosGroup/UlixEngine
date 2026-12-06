@@ -90,11 +90,11 @@ void normal_element() {
 
     vec3 mixed_rgb = mix(fragment_color.rgb, tex_color.rgb, tex_color.a);
     float mixed_alpha = mix(fragment_color.a, 1.0, tex_color.a);
-
+    
     float fill_out_alpha = mixed_alpha * fill_alpha;
-    vec3 fill_rgb = mixed_rgb * fill_out_alpha;
-    vec3 border_rgb = fragment_border_color.rgb * (fragment_border_color.a * border_alpha);
-
+    vec3 fill_rgb = mixed_rgb;
+    vec3 border_rgb = fragment_border_color.rgb * fragment_border_color.a;
+    
     vec3 color = fill_rgb + border_rgb;
     float total_alpha = clamp(fill_out_alpha + border_alpha, 0.0, 1.0);
     out_color = vec4(color, total_alpha);

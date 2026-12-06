@@ -1,6 +1,4 @@
 #pragma once
-#include <utility>
-#include <variant>
 #include <ulix/callback.hpp>
 #include <ulix/cursor.hpp>
 #include <ulix/font.hpp>
@@ -12,6 +10,8 @@
 #include <ulix/align.hpp>
 #include <ulix/pack.hpp>
 #include <ulix/path.hpp>
+#include <ulix/anchor.hpp>
+#include <ulix/shadow.hpp>
 #include <ulix/__inside_impl/texture_image_manager.hpp>
 
 #define ulx_lambda_when (ulx::element& slf)
@@ -49,7 +49,10 @@ namespace ulx {
 
         color m_back_color = color::empty();
         color m_border_color = color::empty();
-        f32   m_corner_radius = 0;
+        f32   m_tlcorner_radius = 0;
+        f32   m_trcorner_radius = 0;
+        f32   m_blcorner_radius = 0;
+        f32   m_brcorner_radius = 0;
         f32   m_border_width = 0;
 
         event::released m_released;
@@ -93,8 +96,12 @@ namespace ulx {
             return *this;
         }
 
-        public: inline constexpr auto corner(f32 radius) noexcept -> element& {
-            m_corner_radius = radius;
+        public: inline constexpr auto corner(f32 radius, u8 anc = allanc) noexcept -> element& {
+            if (anc & tlanc) m_tlcorner_radius = radius;
+            if (anc & tranc) m_trcorner_radius = radius;
+            if (anc & blanc) m_blcorner_radius = radius;
+            if (anc & branc) m_brcorner_radius = radius;
+            
             return *this;
         }
 
@@ -231,14 +238,17 @@ namespace ulx {
             return *this;
         }
 
-        public: inline constexpr auto shadow(const color& color, f32 radius, f32 width, const point& offset = {0, 0}, f32 exp = 2.0f, bool inset = false) noexcept -> element& {
+        public: inline constexpr auto shadow(const shadow& shadow) noexcept -> element& {
             auto c = ulx::element("shadow")
-                .pos(-width + offset.x(), -width + offset.y())
-                .corner(radius)
-                .border(width)
-                .back(color);
+                .pos(shadow.get_offs() - shadow.get_w())
+                .corner(m_tlcorner_radius + shadow.get_w(), tlanc)
+                .corner(m_trcorner_radius + shadow.get_w(), tranc)
+                .corner(m_blcorner_radius + shadow.get_w(), blanc)
+                .corner(m_brcorner_radius + shadow.get_w(), branc)
+                .border(shadow.get_w())
+                .back(shadow.get_color());
             c.m_is_shadow = true;
-            c.m_data = {f32(inset), exp, 0, 0};
+            c.m_data = {f32(shadow.get_inset()), shadow.get_exp(), 0, 0};
             m_shadows.push_back(c);
 
             return *this;
@@ -253,7 +263,10 @@ namespace ulx {
 
         public: inline constexpr auto get_back_color() const noexcept -> const color& { return m_back_color; }
         public: inline constexpr auto get_border_color() const noexcept -> const color& { return m_border_color; }
-        public: inline constexpr auto get_corner_radius() const noexcept -> f32 { return m_corner_radius; }
+        public: inline constexpr auto get_tlcorner_radius() const noexcept -> f32 { return m_tlcorner_radius; }
+        public: inline constexpr auto get_trcorner_radius() const noexcept -> f32 { return m_trcorner_radius; }
+        public: inline constexpr auto get_blcorner_radius() const noexcept -> f32 { return m_blcorner_radius; }
+        public: inline constexpr auto get_brcorner_radius() const noexcept -> f32 { return m_brcorner_radius; }
         public: inline constexpr auto get_border_width() const noexcept -> f32 { return m_border_width; }
         public: inline constexpr auto get_size() const noexcept -> const ulx::size& { return m_size; }
         public: inline constexpr auto get_pos() const noexcept -> const point& { return m_pos; }

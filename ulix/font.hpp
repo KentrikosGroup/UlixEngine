@@ -12,7 +12,7 @@ namespace ulx {
 
         public: template<typename t_path = path>
             requires ulx::expect<t_path, path>
-        inline constexpr font(t_path&& path = "arial.ttf", f32 size = 16) noexcept: 
+        inline constexpr font(t_path&& path = "arial.ttf", f32 size = 16) noexcept:
             m_path(std::forward<t_path>(path)), m_size(size) {}
 
         public: inline constexpr auto operator==(const font& other) const noexcept -> bool {
@@ -34,10 +34,7 @@ namespace ulx {
 
         public: inline constexpr auto get_path() const noexcept -> const ulx::path& { return m_path; }
         public: inline constexpr auto get_size() const noexcept -> f32 { return m_size; }
-
-        public: inline constexpr auto make(f32 size = 16) const noexcept -> font {
-            return { m_path, size };
-        }
+        public: inline constexpr auto make(f32 size = 16) const noexcept -> font { return { m_path, size }; }
     };
 }
 

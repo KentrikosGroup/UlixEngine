@@ -4,7 +4,6 @@
 #define VK_USE_PLATFORM_WIN32_KHR
 #define UNICODE
 
-#include <future>
 #include <vulkan/vulkan_core.h>
 #include <ulix/__class_decl/context.hpp>
 #include <ulix/__inside_impl/vulkan_classes.hpp>
@@ -102,7 +101,7 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                     element::texture::text vecarg = arg;
                     font font = vecarg.get<1>();
                     font.size(wfn::physical(font.get_size()));
-                    
+
                     auto pm = pixmap(vecarg.get<0>(), font);
                     idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
                         m_atlas_x, m_atlas_y, m_atlas_height, pm);
@@ -133,14 +132,13 @@ inline constexpr auto ulx::context::push_element(
 ) noexcept -> void {
     auto& background_color = elem.get_back_color();
     auto& border_color = elem.get_border_color();
-    f32 corner_radius = wfn::physical(elem.get_corner_radius());
     f32 border_width = wfn::physical(elem.get_border_width());
     f32 x = wfn::physical(pos.x());
     f32 y = wfn::physical(pos.y());
-    f32 width = wfn::physical(siz.w());
-    f32 height = wfn::physical(siz.h());
-    f32 half_width = width * 0.5f;
-    f32 half_height = height * 0.5f;
+    f32 w = wfn::physical(siz.w());
+    f32 h = wfn::physical(siz.h());
+    f32 half_width = w * 0.5f;
+    f32 half_height = h * 0.5f;
     vm::vec2 half_size = {half_width, half_height};
     vm::vec2 center = {x + half_width, m_mainwin_height - (y + half_height)};
     f32 center_x = center.x;
@@ -159,14 +157,15 @@ inline constexpr auto ulx::context::push_element(
 
     auto data = elem.get_data();
     m_vertices.insert(m_vertices.end(), {
-        {top_right,    background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx + uvw, uvy + uvh}, texture_index, elemtype, data},
-        {top_left,     background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx, uvy + uvh},       texture_index, elemtype, data},
-        {bottom_left,  background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx, uvy},             texture_index, elemtype, data},
-        {bottom_right, background_color_vec, corner_radius, half_size, border_width, border_color_vec, center, {uvx + uvw, uvy},       texture_index, elemtype, data}});
+        {top_right,    background_color_vec, wfn::physical(elem.get_brcorner_radius()), half_size, border_width, border_color_vec, center, {uvx + uvw, uvy + uvh}, texture_index, elemtype, data},
+        {top_left,     background_color_vec, wfn::physical(elem.get_blcorner_radius()), half_size, border_width, border_color_vec, center, {uvx, uvy + uvh},       texture_index, elemtype, data},
+        {bottom_left,  background_color_vec, wfn::physical(elem.get_tlcorner_radius()), half_size, border_width, border_color_vec, center, {uvx, uvy},             texture_index, elemtype, data},
+        {bottom_right, background_color_vec, wfn::physical(elem.get_trcorner_radius()), half_size, border_width, border_color_vec, center, {uvx + uvw, uvy},       texture_index, elemtype, data}});
     m_indices.insert(m_indices.end(), {
         render_index, render_index + 1, render_index + 2,
         render_index + 2, render_index + 3, render_index});
     render_index += 4;
+    if (elem.get_pressed_event().valid()) m_buttons.push_back({{x, y}, {w, h}});
 }
 
 inline constexpr auto ulx::context::compute_layout(
@@ -182,7 +181,8 @@ inline constexpr auto ulx::context::compute_layout(
             pos = { x_offset + pos.x(), pos.y() };
             x_offset += padding + siz.w();
         } else if (align & alignright) {
-            pos = { parent_size.w() - x_offset - siz.w(), pos.y() };
+            // pos = { parent_size.w() - x_offset - siz.w(), pos.y() };
+            pos = { parent_size.w() - x_offset - siz.w() + pos.x(), pos.y() };
             x_offset += padding + siz.w();
         }
 
@@ -264,10 +264,10 @@ inline constexpr auto ulx::context::push_elements(
             for (auto& shadow : shadows)
                 shadow.size(siz.w() + shadow.get_border_width()*2, siz.h() + shadow.get_border_width()*2);
 
-            f32 x_offset = 0; f32 y_offset = 0;
+            f32 xoffs = 0; f32 yoffs = 0;
             push_elements(shadows, render_index, siz, pos,
                 elem.get_layout(), elem.get_pad(),
-                x_offset, y_offset, elem.get_align(),
+                xoffs, yoffs, elem.get_align(),
                 cursor_pt, pt_hwnd, left_mouse_state
             );
 
@@ -275,10 +275,10 @@ inline constexpr auto ulx::context::push_elements(
         }
 
         vec<element> child_elements = elem.get_children();
-        f32 x_offset = 0; f32 y_offset = 0;
+        f32 xoffs = 0; f32 yoffs = 0;
         push_elements(child_elements, render_index, siz, pos,
             elem.get_layout(), elem.get_pad(),
-            x_offset, y_offset, elem.get_align(),
+            xoffs, yoffs, elem.get_align(),
             cursor_pt, pt_hwnd, left_mouse_state
         );
     }
@@ -296,6 +296,7 @@ inline constexpr auto ulx::context::update_scene_objects() noexcept -> void {
     vec<element>& objects = m_scene.get_elements();
     m_back_color = m_scene.get_back_color();
     m_pending_indices.clear();
+    m_buttons.clear();
 
     m_cursor = resetcur;
     f32 x_offset = 0, y_offset = 0;
@@ -332,6 +333,17 @@ inline constexpr auto ulx::context::snapwin_process(HWND hwnd, UINT message, WPA
             return HTTRANSPARENT;
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+inline constexpr auto ulx::context::in_buttons(POINT cursor) noexcept -> bool {
+    for (auto& btn : m_buttons) {
+        point& pos = btn.get<0>();
+        size& sz = btn.get<1>();
+
+        if (cursor.x > pos.x() && cursor.y > pos.y() && cursor.x < pos.x()+sz.w() && cursor.y < pos.y()+sz.h())
+            return true;
+    }
+    return false;
 }
 
 inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) noexcept -> LRESULT {
@@ -381,12 +393,11 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT message, WPARA
 
             // topbar
             if (!ctx->m_mainwin_titled && cursor_position_global.y >= 0 && cursor_position_global.y < ctx->m_vtitlebar_height) {
-                if (cursor_position_global.x >= 0 &&
+                if (!ctx->in_buttons(cursor_position_global) && cursor_position_global.x >= 0 &&
                     cursor_position_global.x < ctx->m_mainwin_width
                         - ctx->m_vclosebtn_width
                         - ctx->m_vminbtn_width
-                        - ctx->m_vmaxbtn_width)
-                    return HTCAPTION;
+                        - ctx->m_vmaxbtn_width) return HTCAPTION;
             }
 
             // another edges and corner cases
@@ -571,7 +582,7 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
 inline constexpr ulx::context::context(const appinfo& application_info, const wininfo& window_info, const renderinfo& render_info) noexcept {
     m_cache_path = application_info.get_cachedir();
     m_tex_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
-    
+
     create_window(window_info, application_info);
     create_vulkan_objects(application_info, render_info);
     create_d3d_objects();

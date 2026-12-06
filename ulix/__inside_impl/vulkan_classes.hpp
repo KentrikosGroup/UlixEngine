@@ -157,7 +157,7 @@ namespace ulx::vkc {
             log::uassert(vkAllocateMemory(logical_device, &buffer_memory_allocate_info, nullptr, &m_memory) == VK_SUCCESS,
                 "allocate buffer memory failed");
 
-            log::uassert(vkBindBufferMemory(logical_device, m_buffer, m_memory, 0) == VK_SUCCESS, 
+            log::uassert(vkBindBufferMemory(logical_device, m_buffer, m_memory, 0) == VK_SUCCESS,
                 "bind buffer memory failed");
         }
 

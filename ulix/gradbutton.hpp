@@ -11,7 +11,7 @@ namespace ulx {
         strvw                 m_id;
         clicked               m_clicked;
         element::event::mouse m_event;
-        
+
         gradcolor             m_grad_back;
         color                 m_empty;
         color                 m_pcolor;
@@ -20,8 +20,8 @@ namespace ulx {
         u64                   m_hduration;
         u64                   m_rduration;
 
-        public: template<typename t_hovered_color, 
-                         typename t_pressed_color, 
+        public: template<typename t_hovered_color,
+                         typename t_pressed_color,
                          typename t_released_color,
                          typename t_clicked_event>
             requires expect<t_released_color, color> &&

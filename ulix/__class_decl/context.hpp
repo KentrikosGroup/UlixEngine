@@ -60,9 +60,10 @@ namespace ulx {
         private:
             rendercallback m_render_cb;
 
-            vec<vks::vertex>  m_vertices;
-            vec<u32>          m_indices;
-            vks::pushconstant m_pushconstant;
+            vec<vks::vertex>       m_vertices;
+            vec<u32>               m_indices;
+            vks::pushconstant      m_pushconstant;
+            vec<pack<point, size>> m_buttons;
 
             scene m_scene;
             color m_back_color;
@@ -96,6 +97,7 @@ namespace ulx {
                 const element::event::pressed& pressed_event,
                 const element::event::released& released_event,
                 const element::event::hovered& hovered_event) noexcept -> bool;
+            constexpr auto in_buttons(POINT cursor) noexcept -> bool;
 
         // window handle & window configs & native window states
         private:
