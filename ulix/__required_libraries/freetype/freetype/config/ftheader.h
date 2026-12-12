@@ -177,7 +177,7 @@
    *   base FreeType~2 API.
    *
    */
-#define FT_FREETYPE_H  <freetype/freetype.h>
+#define FT_FREETYPE_H  <ulix/__required_libraries/freetype/freetype/freetype.h>
 
 
   /**************************************************************************

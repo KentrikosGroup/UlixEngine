@@ -94,7 +94,7 @@ namespace ulx::log {
     namespace ulx::log {
         template<typename... t_args>
         [[noreturn]] inline static constexpr auto uerror(strvw fmt, const t_args&... args) noexcept -> void {
-            rtprintln("ulix error: {}", rtformat(fmt, args...));
+            rtprintln("ulix error: {}", rtformats(fmt, args...));
             ExitProcess(-1);
         }
     
@@ -105,26 +105,26 @@ namespace ulx::log {
     
         template<typename... t_args>
         inline static constexpr auto uwarn(strvw fmt, t_args&&... args) noexcept -> void {
-            rtprintln("ulix warning: {}", rtformat(fmt, args...));
+            rtprintln("ulix warning: {}", rtformats(fmt, args...));
         }
 
         template<typename... t_args>
         inline static constexpr auto uassert_vkrs(VkResult rs, strvw fmt, t_args&&... args) noexcept -> void {
             if (rs != VK_SUCCESS)
-                uerror("{}, error code: {} ({})", rtformat(fmt, args...), rs, strvkrs(rs));
+                uerror("{}, error code: {} ({})", rtformats(fmt, args...), rs, strvkrs(rs));
         }
 
         template<typename... t_args>
         inline static constexpr auto uassert_hrs(HRESULT rs, strvw fmt, t_args&&... args) noexcept -> void {
             if (FAILED(rs))
-                uerror("{}, error code: {} ({})", rtformat(fmt, args...), rs, strhrs(rs));
+                uerror("{}, error code: {} ({})", rtformats(fmt, args...), rs, strhrs(rs));
         }
 
         template<typename... t_args>
         inline static constexpr auto uassert_we(bool condition, strvw fmt, t_args&&... args) noexcept -> void {
             if (!condition) {
                 DWORD err = GetLastError();
-                uerror("{}, error code: {} ({})", rtformat(fmt, args...), err, strwe(err));
+                uerror("{}, error code: {} ({})", rtformats(fmt, args...), err, strwe(err));
             }
         }
     }

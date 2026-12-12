@@ -2,7 +2,7 @@
 #include <ulix/path.hpp>
 #include <ulix/pack.hpp>
 #include <ulix/__inside_impl/log_utils.hpp>
-#include <ulix/__required_libraries/resvg/resvg.hpp>
+#include <ulix/__required_libraries/resvg/resvg.h>
 
 namespace ulx::sds {
     inline static constexpr resvg_options* get_options() {
@@ -19,7 +19,7 @@ namespace ulx::sds {
     inline static constexpr auto generate(const path& image, u32 width, u32 height) noexcept -> pack<vec<u8>, u32, u32> {
         pathstr file_path = image.str();
         resvg_render_tree* tree = nullptr;
-        if (resvg_parse_tree_from_file(file_path.cstr(), get_options(), &tree) != RESVG_OK)
+        if (resvg_parse_tree_from_file(file_path.chars(), get_options(), &tree) != RESVG_OK)
             return { {4}, 1, 1 };
 
         resvg_size size = resvg_get_image_size(tree);

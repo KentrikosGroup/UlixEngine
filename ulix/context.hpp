@@ -27,7 +27,6 @@ inline constexpr auto ulx::context::update_push_constant() noexcept -> void {
 
 inline constexpr auto ulx::context::clear_released_images() noexcept -> void {
     if (tim::pending_ids.empty()) return;
-
     for (u64 id : tim::pending_ids) {
         auto it = m_bitmap_cache.find(id);
         if (it != m_bitmap_cache.end()) {
@@ -54,7 +53,7 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
             ats::idx idx;
             if constexpr (std::same_as<T, element::texture::bitmap>) {
                 elemtype = vks::pixmelem;
-                auto it = m_bitmap_cache.find(arg.id());
+                auto it = m_bitmap_cache.find(arg->id());
                 if (it != m_bitmap_cache.end())
                     idx = it->second;
                 else {
@@ -65,13 +64,13 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                         if (tex_idx >= m_tex_pixmaps.size()) {
                             m_tex_pixmaps.resize(tex_idx + 1, pixmap(0, 0));
                         }
-                        m_tex_pixmaps[tex_idx] = arg.pm();
+                        m_tex_pixmaps[tex_idx] = arg->pm();
                     } else {
-                        m_tex_pixmaps.push_back(arg.pm());
+                        m_tex_pixmaps.push_back(arg->pm());
                         tex_idx = m_tex_pixmaps.size() - 1;
                     }
                     idx = {tex_idx, {{0, 0}, {1, 1}}};
-                    m_bitmap_cache[arg.id()] = idx;
+                    m_bitmap_cache[arg->id()] = idx;
                     m_texture_pushtag = true;
                     m_pending_indices.insert(tex_idx);
                 }
@@ -165,7 +164,6 @@ inline constexpr auto ulx::context::push_element(
         render_index, render_index + 1, render_index + 2,
         render_index + 2, render_index + 3, render_index});
     render_index += 4;
-    if (elem.get_pressed_event().valid()) m_buttons.push_back({{x, y}, {w, h}});
 }
 
 inline constexpr auto ulx::context::compute_layout(
@@ -222,15 +220,17 @@ inline constexpr auto ulx::context::push_elements(
     if (elements.empty()) return;
     for (auto& elem : elements) {
         ulx::size siz = elem.get_size();
-        point pos = elem.get_pos();
+        auto pos = elem.get_pos();
+        auto offs = pos;
         u32 texture_index; u8 elemtype;
         ats::uv uv = update_texture(siz, elem, texture_index, elemtype);
-        if (elem.is_shadow()) elemtype = vks::shadelem;
+        if (elem.get_type() == element::shadowa) elemtype = vks::shadelem;
 
         if (siz.w() == -2) siz = { parent_size.w() - x_offset, siz.h() };
         if (siz.h() == -2) siz = { siz.w(), parent_size.h() - y_offset };
         pos = { pos.x() + parent_pos.x(), pos.y() + parent_pos.y() };
         compute_layout(siz, pos, parent_size, parent_pos, parent_layout, x_offset, y_offset, parent_padding, align);
+        x_offset += offs.x(); y_offset += offs.y();
 
         if (siz.w() != 0 && siz.h() != 0) {
             const auto& pressed_event  = elem.get_pressed_event();
@@ -238,6 +238,16 @@ inline constexpr auto ulx::context::push_elements(
             const auto& hovered_event  = elem.get_hovered_event();
 
             if (pt_hwnd == m_mainwin || pt_hwnd == m_snapwin) {
+                if (cursor_pt.x >= wfn::physical(pos.x())                     &&
+                    cursor_pt.x <= wfn::physical(pos.x() + siz.w())           &&
+
+                    cursor_pt.y >= wfn::physical(pos.y())                     &&
+                    cursor_pt.y <= wfn::physical(pos.y() + siz.h()) 
+                ) {
+                    if (elem.get_type() == element::titlebar)
+                        m_caption = true;
+                }
+                
                 if (event_valid(pressed_event, released_event, hovered_event) &&
                     cursor_pt.x >= wfn::physical(pos.x())                     &&
                     cursor_pt.x <= wfn::physical(pos.x() + siz.w())           &&
@@ -245,6 +255,12 @@ inline constexpr auto ulx::context::push_elements(
                     cursor_pt.y >= wfn::physical(pos.y())                     &&
                     cursor_pt.y <= wfn::physical(pos.y() + siz.h())
                 ) {
+                    if (elem.get_type() == element::closebtn)
+                        MoveWindow(m_snapwin, wfn::physical(pos.x()), wfn::physical(pos.y()), 
+                            wfn::physical(siz.w()), wfn::physical(siz.h()), TRUE);
+                    if (pressed_event.valid())
+                        m_caption = false;
+                    
                     if (left_mouse_state & 0x8000) {
                         if (pressed_event.valid()) pressed_event(*this, elem);
                     } else if (left_mouse_state & 0x0001) {
@@ -296,7 +312,7 @@ inline constexpr auto ulx::context::update_scene_objects() noexcept -> void {
     vec<element>& objects = m_scene.get_elements();
     m_back_color = m_scene.get_back_color();
     m_pending_indices.clear();
-    m_buttons.clear();
+    m_caption = false;
 
     m_cursor = resetcur;
     f32 x_offset = 0, y_offset = 0;
@@ -335,19 +351,8 @@ inline constexpr auto ulx::context::snapwin_process(HWND hwnd, UINT message, WPA
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
-inline constexpr auto ulx::context::in_buttons(POINT cursor) noexcept -> bool {
-    for (auto& btn : m_buttons) {
-        point& pos = btn.get<0>();
-        size& sz = btn.get<1>();
-
-        if (cursor.x > pos.x() && cursor.y > pos.y() && cursor.x < pos.x()+sz.w() && cursor.y < pos.y()+sz.h())
-            return true;
-    }
-    return false;
-}
-
-inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) noexcept -> LRESULT {
-    switch (message) {
+inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) noexcept -> LRESULT {
+    switch (msg) {
         case WM_NCCREATE: {
             auto* create_structure = reinterpret_cast<CREATESTRUCTW*>(lparam);
             auto* ctx = static_cast<context*>(create_structure->lpCreateParams);
@@ -362,18 +367,18 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT message, WPARA
                 "SnapTriggerWindow", NULL, WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, hwnd, NULL,
                 wfn::hinstance, NULL);
             log::uassert_we(ctx->m_snapwin != nullptr, "create snap tragger window failed");
-
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(ctx));
-            return DefWindowProcW(hwnd, message, wparam, lparam);
+            
+            break;
         } case WM_DESTROY: {
             PostQuitMessage(0);
             return 0;
         } case WM_NCDESTROY: {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(nullptr));
-            return DefWindowProcW(hwnd, message, wparam, lparam);
+            break;
         } case WM_NCHITTEST: {
             auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-            if (!ctx) return DefWindowProcW(hwnd, message, wparam, lparam);
+            if (!ctx) break;
             if (!ctx->m_mainwin_resizable) return HTCLIENT;
 
             POINT cursor_position; GetCursorPos(&cursor_position);
@@ -381,30 +386,18 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT message, WPARA
             int frame = GetSystemMetrics(SM_CYFRAME);
             POINT cursor_position_global = cursor_position;
             ScreenToClient(hwnd, &cursor_position_global);
-
-            // move max button
-            MoveWindow(ctx->m_snapwin,
-                ctx->m_mainwin_width - ctx->m_vclosebtn_width - ctx->m_vmaxbtn_width, 0,
-                ctx->m_vmaxbtn_width, ctx->m_vtitlebar_height, TRUE);
-
-            // top edge
-            if (cursor_position.y >= window_rect.top - frame && cursor_position.y < window_rect.top + frame)
+            
+            if (cursor_position.y >= window_rect.top - frame && 
+                cursor_position.y < window_rect.top + frame)    // top edge
                 return HTTOP;
-
-            // topbar
-            if (!ctx->m_mainwin_titled && cursor_position_global.y >= 0 && cursor_position_global.y < ctx->m_vtitlebar_height) {
-                if (!ctx->in_buttons(cursor_position_global) && cursor_position_global.x >= 0 &&
-                    cursor_position_global.x < ctx->m_mainwin_width
-                        - ctx->m_vclosebtn_width
-                        - ctx->m_vminbtn_width
-                        - ctx->m_vmaxbtn_width) return HTCAPTION;
-            }
+            if (ctx->m_caption)                                 // caption
+                return HTCAPTION;
 
             // another edges and corner cases
-            return DefWindowProcW(hwnd, message, wparam, lparam);
+            break;
         } case WM_NCCALCSIZE: {
             auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-            if (!ctx || ctx->m_mainwin_titled) return DefWindowProcW(hwnd, message, wparam, lparam);
+            if (!ctx || ctx->m_mainwin_titled) break;
 
             // move titlebar out of client
             auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
@@ -414,74 +407,62 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT message, WPARA
             if (IsZoomed(hwnd))
                 params->rgrc[0].top += ctx->m_client_title_h;
 
-            return DefWindowProcW(hwnd, WM_NCCALCSIZE, wparam, lparam);
-        } case WM_PAINT: {
-            auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-            if (!ctx) return DefWindowProcW(hwnd, message, wparam, lparam);
-
-            ctx->render_frame();
-
-            ValidateRect(hwnd, nullptr);
-            return 0;
+            break;
         } case WM_GETMINMAXINFO: {
             auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-            if (!ctx) return DefWindowProcW(hwnd, message, wparam, lparam);
+            if (!ctx) break;
 
             ulx::size min_size = ctx->m_mainwin_minsize;
             ulx::size max_size = ctx->m_mainwin_maxsize;
-
             MINMAXINFO* minmax_info = reinterpret_cast<MINMAXINFO*>(lparam);
             minmax_info->ptMinTrackSize.x = min_size.w();
             minmax_info->ptMinTrackSize.y = min_size.h();
             minmax_info->ptMaxTrackSize.x = max_size.w();
             minmax_info->ptMaxTrackSize.y = max_size.h();
-
-            return 0;
-        } case WM_SIZE: {
-            auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-            if (!ctx) return DefWindowProcW(hwnd, message, wparam, lparam);
-            if (ctx->m_first) {
-                ctx->m_first = false;
-                return DefWindowProcW(hwnd, message, wparam, lparam);
-            }
-
-            ctx->m_dirty = true;
-            ctx->m_mainwin_width = LOWORD(lparam);
-            ctx->m_mainwin_height = HIWORD(lparam);
-            ctx->update_push_constant();
-            ctx->render_frame();
-
-            return 1;
+            break;
         } case WM_SETCURSOR: {
             auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-            if (!ctx) return DefWindowProcW(hwnd, message, wparam, lparam);
+            if (!ctx) break;
 
-            switch (ctx->m_cursor) {
-                case resetcur: return DefWindowProcW(hwnd, message, wparam, lparam);
-                case arrowcur: SetCursor(LoadCursorW(nullptr, IDC_ARROW)); return true;
-                case handcur: SetCursor(LoadCursorW(nullptr, IDC_HAND)); return true;
-                case ibeamcur: SetCursor(LoadCursorW(nullptr, IDC_IBEAM)); return true;
-                case crosscur: SetCursor(LoadCursorW(nullptr, IDC_CROSS)); return true;
-                case waitcur: SetCursor(LoadCursorW(nullptr, IDC_WAIT)); return true;
-                case vhsizcur: SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return true;
-                case vsizcur: SetCursor(LoadCursorW(nullptr, IDC_SIZENS)); return true;
-                case hsizcur: SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return true;
-                case nocur: SetCursor(LoadCursorW(nullptr, IDC_NO)); return true;
-                case helpcur: SetCursor(LoadCursorW(nullptr, IDC_HELP)); return true;
-                case uparrowcur: SetCursor(LoadCursorW(nullptr, IDC_UPARROW)); return true;
-                case appstartingcur: SetCursor(LoadCursorW(nullptr, IDC_APPSTARTING)); return true;
-                case ldiagcur: SetCursor(LoadCursorW(nullptr, IDC_SIZENWSE)); return true;
-                case rdiagcur: SetCursor(LoadCursorW(nullptr, IDC_SIZENESW)); return true;
-                case sizallcur: SetCursor(LoadCursorW(nullptr, IDC_SIZEALL)); return true;
+            LPWSTR cursor; switch (ctx->m_cursor) {
+                case arrowcur:       cursor = IDC_ARROW;       break;
+                case handcur:        cursor = IDC_HAND;        break;
+                case ibeamcur:       cursor = IDC_IBEAM;       break;
+                case crosscur:       cursor = IDC_CROSS;       break;
+                case waitcur:        cursor = IDC_WAIT;        break;
+                case vhsizcur:       cursor = IDC_SIZEWE;      break;
+                case vsizcur:        cursor = IDC_SIZENS;      break;
+                case hsizcur:        cursor = IDC_SIZEWE;      break;
+                case nocur:          cursor = IDC_NO;          break;
+                case helpcur:        cursor = IDC_HELP;        break;
+                case uparrowcur:     cursor = IDC_UPARROW;     break;
+                case appstartingcur: cursor = IDC_APPSTARTING; break;
+                case ldiagcur:       cursor = IDC_SIZENWSE;    break;
+                case rdiagcur:       cursor = IDC_SIZENESW;    break;
+                case sizallcur:      cursor = IDC_SIZEALL;     break;
+                case resetcur:       return DefWindowProcW(hwnd, msg, wparam, lparam);
+            } SetCursor(LoadCursorW(nullptr, cursor));
+
+            return true;
+        } case WM_PAINT: case WM_NCPAINT: {
+            auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+            if (!ctx || ctx->m_first || !ctx->m_device) { ctx->m_first = false; break; }
+        
+            RECT rc; GetClientRect(hwnd, &rc);
+            u32 w = rc.right - rc.left;
+            u32 h = rc.bottom - rc.top;
+            if (w != ctx->m_mainwin_width || h != ctx->m_mainwin_height) {
+                ctx->m_mainwin_width = w;
+                ctx->m_mainwin_height = h;
+                ctx->m_dirty = true;
+                ctx->update_push_constant();
             }
-
-            return DefWindowProcW(hwnd, message, wparam, lparam);
-        } case WM_DPICHANGED: {
-            wfn::system_dpi = GetDpiForSystem();
-            return DefWindowProcW(hwnd, message, wparam, lparam);
+            ctx->render_frame();
+            Sleep(0); break;
         }
     }
-    return DefWindowProcW(hwnd, message, wparam, lparam);
+    
+    return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
 inline constexpr auto ulx::context::debug_callback(VkDebugUtilsMessageSeverityFlagBitsEXT message_severity, [[maybe_unused]] VkDebugUtilsMessageTypeFlagsEXT message_type, const VkDebugUtilsMessengerCallbackDataEXT* callback_data, [[maybe_unused]] auto* user_data) noexcept -> VkBool32 {
@@ -573,10 +554,6 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
     RECT rect; GetClientRect(m_mainwin, &rect);
     m_mainwin_width = rect.right - rect.left;
     m_mainwin_height = rect.bottom - rect.top;
-    m_vtitlebar_height = wfn::physical(window_info.get_vtitlebar_h());
-    m_vclosebtn_width = wfn::physical(window_info.get_closebtn_w());
-    m_vminbtn_width = wfn::physical(window_info.get_minbtn_w());
-    m_vmaxbtn_width = wfn::physical(window_info.get_maxbtn_w());
 }
 
 inline constexpr ulx::context::context(const appinfo& application_info, const wininfo& window_info, const renderinfo& render_info) noexcept {
@@ -590,17 +567,27 @@ inline constexpr ulx::context::context(const appinfo& application_info, const wi
 
 inline constexpr ulx::context::~context() noexcept {
     destroy_vulkan_objects();
+    destroy_dxgi_objects();
 }
 
 inline constexpr auto ulx::context::exec() noexcept -> int {
     MSG msg{}; while (true) {
+        RECT rc; GetClientRect(m_mainwin, &rc);
+        u32 w = rc.right - rc.left;
+        u32 h = rc.bottom - rc.top;
+        if (w != m_mainwin_width || h != m_mainwin_height) {
+            m_mainwin_width = w;
+            m_mainwin_height = h;
+            m_dirty = true;
+            update_push_constant();
+        }
+        render_frame();
+        Sleep(1);
+        
         if (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) return msg.wParam;
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
-        } else {
-            render_frame();
-            Sleep(0);
         }
     }
 
@@ -640,7 +627,7 @@ inline constexpr auto ulx::context::win_resize(const ulx::size& size) noexcept -
 inline constexpr auto ulx::context::create_vulkan_instance() noexcept -> void {
     VkApplicationInfo vulkan_application_info{};
     vulkan_application_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    vulkan_application_info.pApplicationName = m_appid.cstr();
+    vulkan_application_info.pApplicationName = m_appid.chars();
     vulkan_application_info.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
     vulkan_application_info.pEngineName = "No Engine";
     vulkan_application_info.engineVersion = VK_MAKE_VERSION(1, 0, 0);
@@ -1098,22 +1085,22 @@ inline constexpr auto ulx::context::record_command_buffer(VkCommandBuffer comman
         "begin commandbuffer failed");
 
     VkClearValue clear_color = {{{m_back_color.r1(), m_back_color.g1(), m_back_color.b1(), m_back_color.a1()}}};
-    VkRenderPassBeginInfo render_pass_begin_info{};
-    render_pass_begin_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    render_pass_begin_info.renderPass = m_render_pass;
-    render_pass_begin_info.framebuffer = m_shared_framebuffer;
-    render_pass_begin_info.renderArea.offset = {0, 0};
-    render_pass_begin_info.renderArea.extent = {m_mainwin_width, m_mainwin_height};
-    render_pass_begin_info.clearValueCount = 1;
-    render_pass_begin_info.pClearValues = &clear_color;
-    vkCmdBeginRenderPass(command_buffer, &render_pass_begin_info, VK_SUBPASS_CONTENTS_INLINE);
+    VkRenderPassBeginInfo renderpass_bi{};
+    renderpass_bi.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    renderpass_bi.renderPass = m_render_pass;
+    renderpass_bi.framebuffer = m_shared_framebuffer;
+    renderpass_bi.renderArea.offset = {0, 0};
+    renderpass_bi.renderArea.extent = {m_mainwin_width, m_mainwin_height};
+    renderpass_bi.clearValueCount = 1;
+    renderpass_bi.pClearValues = &clear_color;
+    vkCmdBeginRenderPass(command_buffer, &renderpass_bi, VK_SUBPASS_CONTENTS_INLINE);
     vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_graphics_pipeline);
 
     VkViewport viewport{};
     viewport.x = 0.0f;
     viewport.y = 0.0f;
-    viewport.width = static_cast<f32>(m_mainwin_width);
-    viewport.height = static_cast<f32>(m_mainwin_height);
+    viewport.width = f32(m_mainwin_width);
+    viewport.height = f32(m_mainwin_height);
     viewport.minDepth = 0.0f;
     viewport.maxDepth = 1.0f;
     vkCmdSetViewport(command_buffer, 0, 1, &viewport);
@@ -1143,7 +1130,7 @@ inline constexpr auto ulx::context::resize_swapchain() noexcept -> void {
     m_shared_image.release(m_device);
     vkFreeMemory(m_device, m_shared_memory, nullptr);
     vkDestroyFramebuffer(m_device, m_shared_framebuffer, nullptr);
-    log::uassert_hrs(m_swapchain->ResizeBuffers(1, m_mainwin_width, m_mainwin_height, DXGI_FORMAT_UNKNOWN, 0),
+    log::uassert_hrs(m_swapchain->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, 0),
         "resize swapchain buffers failed");
 
     create_render_target_view();
@@ -1160,7 +1147,7 @@ inline constexpr auto ulx::context::render_frame() noexcept -> void {
     if (m_maxtag) { ShowWindow(m_mainwin, SW_MAXIMIZE); m_maxtag = false; }
     if (m_mintag) { ShowWindow(m_mainwin, SW_MINIMIZE); m_mintag = false; }
     if (m_restoretag) { ShowWindow(m_mainwin, SW_RESTORE); m_restoretag = false; }
-
+    
     if (IsIconic(m_mainwin) || m_mainwin_width == 0 || m_mainwin_height == 0) {
         RECT rect; GetClientRect(m_mainwin, &rect);
         m_mainwin_width = rect.right - rect.left;
@@ -1187,10 +1174,10 @@ inline constexpr auto ulx::context::render_frame() noexcept -> void {
 
     vkWaitForFences(m_device, 1, &m_in_flight_fences[m_current_frame], VK_TRUE, UINT64_MAX);
 
-    dxptr<ID3D11Texture2D> backbuffer = nullptr;
-    log::uassert_hrs(m_swapchain->GetBuffer(0, IID_PPV_ARGS(&backbuffer)),
+    dxptr<ID3D11Texture2D> backbuf = nullptr;
+    log::uassert_hrs(m_swapchain->GetBuffer(0, IID_PPV_ARGS(&backbuf)),
         "get swaochain backbuffer failed");
-    m_d3d_device_context->CopyResource(backbuffer.Get(), m_shared_texture);
+    m_d3d_device_context->CopyResource(backbuf.Get(), m_shared_texture);
     m_d3d_device_context->Flush();
     m_swapchain->Present(1, D3D11_MAP_FLAG_DO_NOT_WAIT);
 
@@ -1350,6 +1337,7 @@ inline constexpr auto ulx::context::create_texture_sampler() noexcept -> void {
 }
 
 inline constexpr auto ulx::context::update_textures() noexcept -> void {
+    clear_released_images();
     m_texture_pushtag = false;
 
     u64 old_texcount = m_textures.size();
@@ -1530,6 +1518,15 @@ inline constexpr auto ulx::context::create_shared_texture() noexcept -> void {
         "create shared resource handle failed");
 }
 
+inline constexpr auto ulx::context::destroy_dxgi_objects() noexcept -> void {
+    if (m_shared_handle) CloseHandle(m_shared_handle);
+    if (m_render_target_view) m_render_target_view->Release();
+    if (m_shared_texture) m_shared_texture->Release();
+    if (m_swapchain) m_swapchain->Release();
+    if (m_d3d_device_context) m_d3d_device_context->Release();
+    if (m_d3d_device) m_d3d_device->Release();
+}
+
 inline constexpr auto ulx::context::allocate_shared_image_memory() noexcept -> void {
     u32 memidx = UINT32_MAX;
     VkMemoryRequirements memreqs;
@@ -1653,8 +1650,6 @@ inline constexpr auto ulx::context::destroy_vulkan_objects() noexcept -> void {
     vkDestroyFramebuffer(m_device, m_shared_framebuffer, VK_NULL_HANDLE);
 
     vkDestroySampler(m_device, m_texture_sampler, VK_NULL_HANDLE);
-    for (auto& image : m_textures)
-        image.release(m_device);
     vkDestroyDescriptorPool(m_device, m_descriptor_pool, VK_NULL_HANDLE);
 
     vkDestroyDescriptorSetLayout(m_device, m_descriptor_set_layout, VK_NULL_HANDLE);

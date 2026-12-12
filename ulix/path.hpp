@@ -19,26 +19,26 @@ namespace ulx {
         public: inline constexpr auto operator==(const path& other) const noexcept -> bool = default;
 
         public: inline constexpr auto read_str() const noexcept -> str {
-            std::ifstream file_handle = std::ifstream(m_path.cstr());
+            std::ifstream file_handle = std::ifstream(m_path.chars());
             if (!file_handle.is_open()) return {};
 
             return ulx::str(std::istreambuf_iterator<char>(file_handle), std::istreambuf_iterator<char>());
         }
 
         public: inline constexpr auto read_bytes() const noexcept -> bytes {
-            std::ifstream file_handle = std::ifstream(m_path.cstr(), std::ios::binary);
+            std::ifstream file_handle = std::ifstream(m_path.chars(), std::ios::binary);
             if (!file_handle.is_open()) return {};
 
             return bytes(std::istreambuf_iterator<char>(file_handle), std::istreambuf_iterator<char>());
         }
 
-        public: inline constexpr auto exists() const noexcept -> bool { return std::filesystem::exists(m_path.cstr()); }
-        public: inline constexpr auto suffix() const noexcept -> str { return std::filesystem::path(m_path.cstr()).extension().string(); }
+        public: inline constexpr auto exists() const noexcept -> bool { return std::filesystem::exists(m_path.chars()); }
+        public: inline constexpr auto suffix() const noexcept -> str { return std::filesystem::path(m_path.chars()).extension().string(); }
         public: inline constexpr auto str() const noexcept -> const pathstr& { return m_path; }
 
         private: inline constexpr auto withps(const pathstr& subpath) const noexcept -> path {
-            const char* cur = m_path.cstr();
-            const char* sub = subpath.cstr();
+            const char* cur = m_path.chars();
+            const char* sub = subpath.chars();
 
             if (!cur || !sub || *sub == '\0') return *this;
             while (*sub == '/' || *sub == '\\') ++sub;
@@ -60,17 +60,17 @@ namespace ulx {
         }
 
         public: inline constexpr auto write(const ulx::str& content) const noexcept -> void {
-            std::ofstream file_handle(m_path.cstr(), std::ios::binary);
+            std::ofstream file_handle(m_path.chars(), std::ios::binary);
             file_handle.write(content.c_str(), content.length());
         }
 
         public: inline constexpr auto write(const bytes& content) const noexcept -> void {
-            std::ofstream file_handle(m_path.cstr(), std::ios::binary);
+            std::ofstream file_handle(m_path.chars(), std::ios::binary);
             file_handle.write(reinterpret_cast<const char*>(content.data()), content.size());
         }
 
         private: inline constexpr auto correct_path() noexcept -> void {
-            char* start = m_path.cstr();
+            char* start = m_path.chars();
             char* s = start;
             if (!s) return;
 
@@ -107,7 +107,7 @@ namespace ulx {
         }
 
         public: inline constexpr auto parent() const noexcept -> path {
-            const char* cur = m_path.cstr();
+            const char* cur = m_path.chars();
             if (!cur || *cur == '\0') return *this;
 
             size_t len = m_path.len();
@@ -128,7 +128,7 @@ namespace ulx {
             }
 
             pathstr result_str = m_path;
-            char* s = result_str.cstr();
+            char* s = result_str.chars();
             s[pos] = '\0';
 
             return path(result_str);

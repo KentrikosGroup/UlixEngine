@@ -41,11 +41,6 @@ namespace ulx {
             u32 m_atlas_index = 1;
             u32 m_atlas_height = 0;
 
-            u32 m_staging_atlas_x = 0,
-                m_staging_atlas_y = 0;
-            u32 m_staging_atlas_index = 0;
-            u32 m_staging_atlas_height = 0;
-
             constexpr auto clear_released_images() noexcept -> void;
 
         // tick callback & configs
@@ -63,7 +58,6 @@ namespace ulx {
             vec<vks::vertex>       m_vertices;
             vec<u32>               m_indices;
             vks::pushconstant      m_pushconstant;
-            vec<pack<point, size>> m_buttons;
 
             scene m_scene;
             color m_back_color;
@@ -97,12 +91,10 @@ namespace ulx {
                 const element::event::pressed& pressed_event,
                 const element::event::released& released_event,
                 const element::event::hovered& hovered_event) noexcept -> bool;
-            constexpr auto in_buttons(POINT cursor) noexcept -> bool;
 
         // window handle & window configs & native window states
         private:
             u32 m_win_title_h, m_client_title_h;
-
             HWND m_mainwin = nullptr,
                  m_snapwin = nullptr;
             bool m_mainwin_titled = false,
@@ -111,11 +103,6 @@ namespace ulx {
                  m_mainwin_height = 0;
             size m_mainwin_minsize,
                  m_mainwin_maxsize;
-
-            u32  m_vtitlebar_height,
-                 m_vclosebtn_width,
-                 m_vminbtn_width,
-                 m_vmaxbtn_width;
             bool m_maxtag = false,
                  m_mintag = false,
                  m_restoretag = false;
@@ -160,7 +147,6 @@ namespace ulx {
             VkPipeline                 m_graphics_pipeline;
             VkCommandPool              m_command_pool;
             VkDescriptorSetLayout      m_descriptor_set_layout;
-            VkDeviceMemory             m_texture_memory;
             VkSampler                  m_texture_sampler;
             VkDeviceSize               m_vertex_size = 0,
                                        m_index_size = 0,
@@ -190,7 +176,7 @@ namespace ulx {
             path                       m_cache_path;
             stablestr<>                m_appid;
             bool                       m_texture_pushtag = true;
-            u32                        m_current_frame = 0;
+            u32                        m_current_frame = 0, m_caption = false;
 
             constexpr auto render_frame() noexcept -> void;
             constexpr auto create_vulkan_objects(const appinfo& application_info, const renderinfo& render_info) noexcept -> void;
@@ -238,7 +224,6 @@ namespace ulx {
             IDXGISwapChain1*        m_swapchain                 = nullptr;
             ID3D11RenderTargetView* m_render_target_view        = nullptr;
             ID3D11Texture2D*        m_shared_texture            = nullptr;
-            ID3D11RenderTargetView* m_shared_render_target_view = nullptr;
 
             constexpr auto create_d3d_objects() noexcept -> void;
             constexpr auto create_render_target_view() noexcept -> void;
@@ -246,6 +231,7 @@ namespace ulx {
             constexpr auto check_shared_image_support() noexcept -> void;
             constexpr auto resize_swapchain() noexcept -> void;
             constexpr auto create_shared_texture() noexcept -> void;
+            constexpr auto destroy_dxgi_objects() noexcept -> void;
 
         private:
             static constexpr auto WINAPI win32_process(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) noexcept -> LRESULT;

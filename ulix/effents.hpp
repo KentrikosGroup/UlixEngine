@@ -10,21 +10,19 @@
 #define ulx_lambda_pressed (ulx::context& ctx, ulx::element& slf)
 
 namespace ulx {
-    class gradcolor final {
-        color m_current;
-        color m_start;
-        color m_target;
+    template<typename t_float>
+    class gradv final {
+        t_float m_current;
+        t_float m_start;
+        t_float m_target;
         u64   m_stime = 0;
-        u64   m_duration = 1000;
         bool  m_animating = false;
 
-        public: using easing_cb = callback<f32(f32)>;
-        public: inline constexpr gradcolor(const color& start) noexcept:
+        public: using easing = callback<f32(f32)>;
+        public: inline constexpr gradv(const t_float& start) noexcept:
             m_current(start), m_start(start) {}
 
-        public: template<typename t_target_color>
-            requires ulx::expect<t_target_color, color>
-        inline constexpr auto to(t_target_color&& target, u64 duration, const easing_cb& easing = inout2) noexcept -> color {
+        public: inline constexpr auto to(const t_float& target, u64 duration, const easing& easing = inout2) noexcept -> t_float {
             if (!m_animating || target != m_target) {
                 m_start = m_current;
                 m_target = target;
@@ -42,42 +40,35 @@ namespace ulx {
 
             auto delta = f32(elapsed) / f32(duration);
             delta = easing(delta);
-            m_current = {
-                m_start.r() + (m_target.r() - m_start.r()) * delta,
-                m_start.g() + (m_target.g() - m_start.g()) * delta,
-                m_start.b() + (m_target.b() - m_start.b()) * delta,
-                m_start.a() + (m_target.a() - m_start.a()) * delta
-            };
+            m_current = m_start + (m_target - m_start) * delta;
 
             return m_current;
         }
 
-        public: template<typename t_empty_color>
-            requires ulx::expect<t_empty_color, color>
-        inline constexpr auto pressed(element& object, t_empty_color&& empty) noexcept -> void {
-            if (m_current == color::empty())
-                object.back(std::forward<t_empty_color>(empty));
-        }
-
-        public: inline constexpr auto released(element& object, const color& empty) noexcept -> void {
-            if (m_current == empty)
-                object.back(color::empty());
-        }
-
-        public: template<typename t_empty_color>
-            requires ulx::expect<t_empty_color, color>
-        inline constexpr auto hovered(element& object, t_empty_color&& empty) noexcept -> void {
-            if (m_current == color::empty())
-                object.back(std::forward<t_empty_color>(empty));
-        }
-
-        public: inline constexpr auto color() noexcept -> color& {
-            return m_current;
-        }
-
+        public: inline constexpr operator t_float() { return m_current; }
+            
         private: inline constexpr auto get_time() noexcept -> u64 {
             return ms_cast(steady::now().time_since_epoch()).count();
         }
+    };
+    
+    class gradcolor final {
+        gradv<f32> r, g, b, a;
+
+        public: using easing_cb = callback<f32(f32)>;
+        public: inline constexpr gradcolor(const color& start) noexcept:
+            r(start.r()), g(start.g()), b(start.b()), a(start.a()) {}
+
+        public: inline constexpr auto to(const color& target, u64 duration, const easing_cb& easing = inout2) noexcept -> color {
+            r.to(target.r(), duration, easing);
+            g.to(target.g(), duration, easing);
+            b.to(target.b(), duration, easing);
+            a.to(target.a(), duration, easing);
+
+            return ulx::color(r, g, b, a);
+        }
+
+        public: inline constexpr operator color() { return ulx::color(r, g, b, a); }
     };
 
     class clicked final {

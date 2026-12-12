@@ -73,7 +73,7 @@ namespace ulx {
         std::ostringstream ss;
         for (u64 i = 0; i < fmt.length(); i++) {
             if (fmt[i] == '{' && fmt[i+1] == '}') {
-                rtfmtarg(ss, argi++, args...);
+                rtfmtargs(ss, argi++, args...);
                 i += 2;
                 continue;
             }

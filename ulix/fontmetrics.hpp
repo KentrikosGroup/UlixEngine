@@ -18,12 +18,8 @@ namespace ulx {
         auto metrics = fgg::compute_metrics(font);
         return fontmetrics(metrics.get<0>(), metrics.get<1>(), metrics.get<2>());
     }
-
-    inline static constexpr auto widthof(const u8char& chr, const font& font) noexcept -> f32 {
-        return wfn::logical(fgg::widthof(chr, font));
-    }
-
-    inline static constexpr auto widthofs(const str& txt, const font& font) noexcept -> f32 {
+    
+    inline static constexpr auto widthof(const str& txt, const font& font) noexcept -> f32 {
         f32 totalw = 0;
         for (u64 i = 0; i < txt.size();) {
             u32 cp = fgg::decode_utf8(txt, i);
@@ -39,7 +35,7 @@ namespace ulx {
                 glyph_str += 0x80 | ((cp >> 6) & 0x3F);
                 glyph_str += 0x80 | (cp & 0x3F);
             }
-            totalw += widthof(glyph_str, font);
+            totalw += wfn::logical(fgg::widthof(glyph_str, font));
         }
         return totalw;
     }

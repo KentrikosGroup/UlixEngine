@@ -6,10 +6,8 @@
 namespace ulx {
     class texture final: public element {
         public: inline constexpr texture() = default;
-        public: template<typename t_bitmappath>
-            requires expect<t_bitmappath, path>
-        inline constexpr texture(strvw id, t_bitmappath&& bitmap, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) noexcept {
-            this->id(id).tex(std::forward<t_bitmappath>(bitmap), sigma, radius, taps).size(ulx::size::autos());
+        public: inline constexpr texture(strvw id, const image& img, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) noexcept {
+            this->id(id).tex(img, sigma, radius, taps).size(ulx::size::autos());
         }
 
         public: template<typename t_svg>

@@ -10,7 +10,7 @@ namespace ulx {
         vec<element> m_elements;
         color        m_back_color;
         u8           m_align   = aligndef;
-        u32          m_pad = 5;
+        u32          m_pad     = 0;
         box          m_box     = nonbox;
 
         public: scene() noexcept = default;

@@ -23,3 +23,6 @@
 
 // FreeType
 #pragma comment(lib, "freetype.lib")
+
+// HarfBuzz
+#pragma comment(lib, "harfbuzz.lib")

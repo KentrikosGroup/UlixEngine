@@ -12,17 +12,19 @@
 #include <ulix/path.hpp>
 #include <ulix/anchor.hpp>
 #include <ulix/shadow.hpp>
+#include <ulix/usable.hpp>
 #include <ulix/__inside_impl/texture_image_manager.hpp>
 
 #define ulx_lambda_when (ulx::element& slf)
 #define ulx_lambda_else (ulx::element& slf)
+#define ulx_lambda_call (ulx::element& slf)
 
 namespace ulx {
     class context;
     class element {
         public: struct texture final {
             using none = std::monostate;
-            using bitmap = image;
+            using bitmap = const image*;
             using vector = svg;
             using text = pack<u8char, font>;
             using variant = std::variant<none, bitmap, vector, text>;
@@ -34,6 +36,13 @@ namespace ulx {
             using released = mouse;
             using pressed = mouse;
             using hovered = mouse;
+        };
+
+        public: enum elemtype {
+            normala,
+            titlebar,
+            closebtn,
+            shadowa
         };
 
         private:
@@ -61,21 +70,24 @@ namespace ulx {
 
         texture::variant m_texture;
         cursor    m_curs      = arrowcur;
-        vm::vec4 m_data      = {1.0f, 0, 1, 0};
-        bool      m_is_shadow = false;
+        vm::vec4  m_data      = {1.0f, 0, 1, 0};
+        elemtype  m_type      = normala;
 
         public: inline constexpr element() noexcept = default;
         public: inline constexpr element(strvw id) noexcept: m_id(id) {}
+        public: inline constexpr element(strvw id, usable& usable) noexcept: m_id(id) {
+            usable.usefor(*this);
+        }
 
         public: inline constexpr auto id(strvw id) noexcept -> element& {
             this->m_id = id;
             return *this;
         }
 
-        public: template<typename t_back_color>
-            requires expect<t_back_color, color>
-        inline constexpr auto back(t_back_color&& color) noexcept -> element& {
-            m_back_color = std::forward<t_back_color>(color);
+        public: template<typename t_color>
+            requires expect<t_color, color>
+        inline constexpr auto back(t_color&& color) noexcept -> element& {
+            m_back_color = std::forward<t_color>(color);
             return *this;
         }
 
@@ -101,7 +113,7 @@ namespace ulx {
             if (anc & tranc) m_trcorner_radius = radius;
             if (anc & blanc) m_blcorner_radius = radius;
             if (anc & branc) m_brcorner_radius = radius;
-            
+
             return *this;
         }
 
@@ -141,10 +153,8 @@ namespace ulx {
             return *this;
         }
 
-        public: template<typename t_image>
-            requires expect<t_image, image>
-        inline constexpr auto tex(t_image&& image, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) noexcept -> element& {
-            m_texture.emplace<texture::bitmap>(std::forward<t_image>(image));
+        public: inline constexpr auto tex(const image& img, f32 sigma = 1.0f, u32 radius = 0, u32 taps = 1) noexcept -> element& {
+            m_texture.emplace<texture::bitmap>(&img);
             m_data = {sigma, f32(radius), f32(taps), 0};
             return *this;
         }
@@ -238,7 +248,18 @@ namespace ulx {
             return *this;
         }
 
+        public: inline constexpr auto titleset() noexcept -> element& {
+            m_type = titlebar;
+            return *this;
+        }
+
+        public: inline constexpr auto closeset() noexcept -> element& {
+            m_type = closebtn;
+            return *this;
+        }
+
         public: inline constexpr auto shadow(const shadow& shadow) noexcept -> element& {
+            pos(shadow.get_w(), shadow.get_w());
             auto c = ulx::element("shadow")
                 .pos(shadow.get_offs() - shadow.get_w())
                 .corner(m_tlcorner_radius + shadow.get_w(), tlanc)
@@ -247,10 +268,9 @@ namespace ulx {
                 .corner(m_brcorner_radius + shadow.get_w(), branc)
                 .border(shadow.get_w())
                 .back(shadow.get_color());
-            c.m_is_shadow = true;
+            c.m_type = shadowa;
             c.m_data = {f32(shadow.get_inset()), shadow.get_exp(), 0, 0};
             m_shadows.push_back(c);
-
             return *this;
         }
 
@@ -281,7 +301,7 @@ namespace ulx {
         public: inline constexpr auto get_hovered_event() const noexcept -> const event::hovered& { return m_hovered; }
         public: inline constexpr auto get_cursor() const noexcept -> ulx::cursor { return m_curs; }
         public: inline constexpr auto get_data() const noexcept -> const vm::vec4& { return m_data; }
-        public: inline constexpr auto is_shadow() const noexcept -> bool { return m_is_shadow; }
+        public: inline constexpr auto get_type() const noexcept -> elemtype { return m_type; }
         public: inline constexpr auto get_shadows() noexcept -> vec<element>& { return m_shadows; }
     };
 }

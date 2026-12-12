@@ -23,25 +23,25 @@ namespace ulx {
         public: inline constexpr stablestr(const stablestr& other) noexcept {
             static_assert(size > 0, "stablestr size must be at least 1");
             auto len = std::min(other.len(), size - 1);
-            std::memcpy(m_arr.data(), other.cstr(), len);
+            std::memcpy(m_arr.data(), other.chars(), len);
             m_arr[len] = '\0';
         }
 
         public: inline constexpr stablestr(stablestr&& other) noexcept {
             static_assert(size > 0, "stablestr size must be at least 1");
             auto len = std::min(other.len(), size - 1);
-            std::memcpy(m_arr.data(), other.cstr(), len);
+            std::memcpy(m_arr.data(), other.chars(), len);
             m_arr[len] = '\0';
             other.m_arr[0] = '\0';
         }
 
         public: inline constexpr auto array() const noexcept -> const arr<char, size>& { return m_arr; }
         public: inline constexpr auto array() noexcept -> arr<char, size>& { return m_arr; }
-        public: inline constexpr auto cstr() const noexcept -> const char* { return m_arr.data(); }
-        public: inline constexpr auto cstr() noexcept -> char* { return m_arr.data(); }
+        public: inline constexpr auto chars() const noexcept -> const char* { return m_arr.data(); }
+        public: inline constexpr auto chars() noexcept -> char* { return m_arr.data(); }
 
         public: inline constexpr auto operator==(const stablestr& other) const noexcept -> bool {
-            return std::strcmp(cstr(), other.cstr()) == 0;
+            return std::strcmp(chars(), other.chars()) == 0;
         }
 
         public: inline constexpr auto operator=(const stablestr& other) noexcept -> stablestr& {
@@ -69,7 +69,7 @@ namespace ulx {
         inline constexpr auto operator+=(t_strvw view) noexcept -> stablestr& {
             strvw sview = strvw(view);
 
-            auto cur_len = std::strlen(cstr());
+            auto cur_len = std::strlen(chars());
             auto remaining = size - cur_len - 1;
             auto copy_len = std::min(sview.size(), remaining);
 
@@ -79,17 +79,17 @@ namespace ulx {
         }
 
         public: inline constexpr auto operator+=(const stablestr& str) noexcept -> stablestr& {
-            auto cur_len = std::strlen(cstr());
+            auto cur_len = std::strlen(chars());
             auto remaining = size - cur_len - 1;
             auto copy_len = std::min(str.len(), remaining);
 
-            std::memcpy(m_arr.data() + cur_len, str.cstr(), copy_len);
+            std::memcpy(m_arr.data() + cur_len, str.chars(), copy_len);
             m_arr[cur_len + copy_len] = '\0';
             return *this;
         }
 
         public: inline constexpr auto operator+=(char ch) noexcept -> stablestr& {
-            auto cur_len = std::strlen(cstr());
+            auto cur_len = std::strlen(chars());
             if (cur_len < size - 1) {
                 m_arr[cur_len] = ch;
                 m_arr[cur_len + 1] = '\0';
@@ -114,18 +114,18 @@ namespace ulx {
         }
 
         public: inline constexpr auto operator+(const stablestr& other) const noexcept -> stablestr {
-            return *this + other.cstr();
+            return *this + other.chars();
         }
 
         public: friend inline constexpr auto operator+(char lhs, const stablestr& rhs) noexcept -> stablestr {
             stablestr result(strvw(&lhs, 1));
-            result += rhs.cstr();
+            result += rhs.chars();
             return result;
         }
 
         public: friend inline constexpr auto operator+(const char* lhs, const stablestr& rhs) noexcept -> stablestr {
             auto result = stablestr(lhs);
-            result += rhs.cstr();
+            result += rhs.chars();
             return result;
         }
 
@@ -158,7 +158,7 @@ namespace ulx {
         public: inline constexpr auto end() const noexcept -> const char* { return m_arr.data() + size; }
         public: inline constexpr auto begin() noexcept -> char* { return m_arr.data(); }
         public: inline constexpr auto end() noexcept -> char* { return m_arr.data() + size; }
-        public: inline constexpr auto len() const noexcept -> u64 { return std::strlen(cstr()); }
+        public: inline constexpr auto len() const noexcept -> u64 { return std::strlen(chars()); }
         public: inline constexpr auto copy() const noexcept -> stablestr { return stablestr(*this); }
     };
 
@@ -187,7 +187,7 @@ namespace ulx {
 namespace std {
     template<ulx::u64 size> struct hash<ulx::stablestr<size>> {
         size_t operator()(const ulx::stablestr<size>& s) const noexcept {
-            return ulx::make_hash(ulx::strvw(s.cstr(), s.len()));
+            return ulx::make_hash(ulx::strvw(s.chars(), s.len()));
         }
     };
 }

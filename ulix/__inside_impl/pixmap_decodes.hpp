@@ -1,8 +1,27 @@
 #pragma once
+#define WUFFS_IMPLEMENTATION
+#define WUFFS_CONFIG__MODULES
+#define WUFFS_CONFIG__MODULE__DEFLATE
+#define WUFFS_CONFIG__MODULE__ZLIB
+#define WUFFS_CONFIG__MODULE__CRC32
+#define WUFFS_CONFIG__MODULE__ADLER32
+#define WUFFS_CONFIG__MODULE__BASE
+#define WUFFS_CONFIG__MODULE__BMP
+#define WUFFS_CONFIG__MODULE__GIF
+#define WUFFS_CONFIG__MODULE__JPEG
+#define WUFFS_CONFIG__MODULE__NIE
+#define WUFFS_CONFIG__MODULE__NETPBM
+#define WUFFS_CONFIG__MODULE__PNG
+#define WUFFS_CONFIG__MODULE__QOI
+#define WUFFS_CONFIG__MODULE__TARGA
+#define WUFFS_CONFIG__MODULE__WBMP
+#define WUFFS_CONFIG__MODULE__VP8
+#define WUFFS_CONFIG__MODULE__WEBP
+
 #include <ulix/path.hpp>
 #include <ulix/pack.hpp>
 #include <ulix/__inside_impl/log_utils.hpp>
-#include <ulix/__required_libraries/wuffs/wuffs.hpp>
+#include <ulix/__required_libraries/wuffs/wuffs.h>
 #include <variant>
 
 #define ulx_casedec(name, lname) case WUFFS_BASE__FOURCC__##name: { \
@@ -29,7 +48,7 @@ namespace ulx::pds {
     inline static constexpr auto decode(const path& image) noexcept -> pack<vec<u8>, u32, u32> {
         if (!image.exists()) return { {4}, 1, 1 };
         pathstr file = image.str();
-        
+
         auto raws = image.read_bytes();
         if (raws.empty()) return { {4}, 1, 1 };
 
@@ -51,9 +70,9 @@ namespace ulx::pds {
             ulx_casedec(WBMP, wbmp)
             ulx_casedec(WEBP, webp)
             default: return { {4}, 1, 1 };
-        } if (wuffs_base__status__is_error(&status)) 
+        } if (wuffs_base__status__is_error(&status))
             return { {4}, 1, 1 };
-        
+
         wuffs_base__io_buffer src_buffer;
         src_buffer.data = wuffs_base__make_slice_u8(raws.data(), raws.size());
         src_buffer.meta.wi = raws.size();
@@ -63,7 +82,7 @@ namespace ulx::pds {
 
         wuffs_base__image_config image_config;
         status = decoder->decode_image_config(&image_config, &src_buffer);
-        if (wuffs_base__status__is_error(&status)) 
+        if (wuffs_base__status__is_error(&status))
             return { {4}, 1, 1 };
 
         wuffs_base__pixel_config pixel_config;
@@ -77,7 +96,7 @@ namespace ulx::pds {
         vec<u8> pixels(buffer_size);
         wuffs_base__slice_u8 slice = wuffs_base__make_slice_u8(pixels.data(), buffer_size);
         status = wuffs_base__pixel_buffer__set_from_slice(&pixel_buffer, &pixel_config, slice);
-        if (wuffs_base__status__is_error(&status)) 
+        if (wuffs_base__status__is_error(&status))
             return { {4}, 1, 1 };
 
         wuffs_base__range_ii_u64 workbuffer_len = decoder->workbuf_len();
@@ -85,7 +104,7 @@ namespace ulx::pds {
         wuffs_base__slice_u8 workbuf = wuffs_base__make_slice_u8(work_memory.data(), work_memory.size());
 
         status = decoder->decode_frame(&pixel_buffer, &src_buffer, WUFFS_BASE__PIXEL_BLEND__SRC, workbuf, nullptr);
-        if (wuffs_base__status__is_error(&status)) 
+        if (wuffs_base__status__is_error(&status))
             return { {4}, 1, 1 };
 
         return { std::move(pixels), w, h };

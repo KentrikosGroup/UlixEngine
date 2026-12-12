@@ -4,8 +4,8 @@
 
 namespace ulx::vcm {
     inline static constexpr auto read_cache(const path& file_path) noexcept -> vec<char> {
-        std::ifstream file = std::ifstream(file_path.str().cstr(), std::ios::ate | std::ios::binary);
-        log::uassert(file.is_open(), "open vulkan cache file {} failed", file_path.str().cstr());
+        std::ifstream file = std::ifstream(file_path.str().chars(), std::ios::ate | std::ios::binary);
+        log::uassert(file.is_open(), "open vulkan cache file {} failed", file_path.str().chars());
         
         u64 file_size = file.tellg();
         auto buffer = vec<char>(file_size);
@@ -17,8 +17,8 @@ namespace ulx::vcm {
     }
 
     inline static constexpr auto write_cache(const path& file_path, const vec<char>& buffer) noexcept -> void {
-        std::ofstream file = std::ofstream(file_path.str().cstr(), std::ios::binary);
-        log::uassert(file.is_open(), "open vulkan cache file {} failed", file_path.str().cstr());
+        std::ofstream file = std::ofstream(file_path.str().chars(), std::ios::binary);
+        log::uassert(file.is_open(), "open vulkan cache file {} failed", file_path.str().chars());
         file.write(buffer.data(), buffer.size());
         file.close();
     }
