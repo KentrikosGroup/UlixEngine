@@ -13,7 +13,7 @@
 #include <ulix/anchor.hpp>
 #include <ulix/shadow.hpp>
 #include <ulix/usable.hpp>
-#include <ulix/__inside_impl/texture_image_manager.hpp>
+#include <ulix/image.hpp>
 
 #define ulx_lambda_when (ulx::element& slf)
 #define ulx_lambda_else (ulx::element& slf)

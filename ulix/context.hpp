@@ -81,7 +81,7 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                     idx = it->second;
                 else {
                     element::texture::vector vecarg = arg;
-                    vecarg = svg(vecarg.get_path(), wfn::physical(vecarg.get_size()));
+                    vecarg = svg(vecarg.get_path(), physical(vecarg.get_size()));
 
                     auto pm = pixmap(vecarg);
                     idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
@@ -98,10 +98,7 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                     idx = it->second;
                 else {
                     element::texture::text vecarg = arg;
-                    font font = vecarg.get<1>();
-                    font.size(wfn::physical(font.get_size()));
-
-                    auto pm = pixmap(vecarg.get<0>(), font);
+                    auto pm = pixmap(vecarg.get<0>(), vecarg.get<1>());
                     idx = ats::push_pixmap(m_tex_pixmaps, m_atlas_index,
                         m_atlas_x, m_atlas_y, m_atlas_height, pm);
 
@@ -116,8 +113,8 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
 
             ulx::size uvsiz = resuv.get<1>();
             constexpr f32 scale = (std::same_as<T, element::texture::bitmap> || std::same_as<T, element::texture::text>)? 2048.0f : 1024.0f;
-            if (siz.w() == -1) siz = { wfn::logical(uvsiz.w() * scale), siz.h() };
-            if (siz.h() == -1) siz = { siz.w(), wfn::logical(uvsiz.h() * scale) };
+            if (siz.w() == -1) siz = { logical(uvsiz.w() * scale), siz.h() };
+            if (siz.h() == -1) siz = { siz.w(), logical(uvsiz.h() * scale) };
         }
     }, texture_variant);
     return resuv;
@@ -131,11 +128,11 @@ inline constexpr auto ulx::context::push_element(
 ) noexcept -> void {
     auto& background_color = elem.get_back_color();
     auto& border_color = elem.get_border_color();
-    f32 border_width = wfn::physical(elem.get_border_width());
-    f32 x = wfn::physical(pos.x());
-    f32 y = wfn::physical(pos.y());
-    f32 w = wfn::physical(siz.w());
-    f32 h = wfn::physical(siz.h());
+    f32 border_width = physical(elem.get_border_width());
+    f32 x = physical(pos.x());
+    f32 y = physical(pos.y());
+    f32 w = physical(siz.w());
+    f32 h = physical(siz.h());
     f32 half_width = w * 0.5f;
     f32 half_height = h * 0.5f;
     vm::vec2 half_size = {half_width, half_height};
@@ -156,10 +153,10 @@ inline constexpr auto ulx::context::push_element(
 
     auto data = elem.get_data();
     m_vertices.insert(m_vertices.end(), {
-        {top_right,    background_color_vec, wfn::physical(elem.get_brcorner_radius()), half_size, border_width, border_color_vec, center, {uvx + uvw, uvy + uvh}, texture_index, elemtype, data},
-        {top_left,     background_color_vec, wfn::physical(elem.get_blcorner_radius()), half_size, border_width, border_color_vec, center, {uvx, uvy + uvh},       texture_index, elemtype, data},
-        {bottom_left,  background_color_vec, wfn::physical(elem.get_tlcorner_radius()), half_size, border_width, border_color_vec, center, {uvx, uvy},             texture_index, elemtype, data},
-        {bottom_right, background_color_vec, wfn::physical(elem.get_trcorner_radius()), half_size, border_width, border_color_vec, center, {uvx + uvw, uvy},       texture_index, elemtype, data}});
+        {top_right,    background_color_vec, physical(elem.get_brcorner_radius()), half_size, border_width, border_color_vec, center, {uvx + uvw, uvy + uvh}, texture_index, elemtype, data},
+        {top_left,     background_color_vec, physical(elem.get_blcorner_radius()), half_size, border_width, border_color_vec, center, {uvx, uvy + uvh},       texture_index, elemtype, data},
+        {bottom_left,  background_color_vec, physical(elem.get_tlcorner_radius()), half_size, border_width, border_color_vec, center, {uvx, uvy},             texture_index, elemtype, data},
+        {bottom_right, background_color_vec, physical(elem.get_trcorner_radius()), half_size, border_width, border_color_vec, center, {uvx + uvw, uvy},       texture_index, elemtype, data}});
     m_indices.insert(m_indices.end(), {
         render_index, render_index + 1, render_index + 2,
         render_index + 2, render_index + 3, render_index});
@@ -179,7 +176,6 @@ inline constexpr auto ulx::context::compute_layout(
             pos = { x_offset + pos.x(), pos.y() };
             x_offset += padding + siz.w();
         } else if (align & alignright) {
-            // pos = { parent_size.w() - x_offset - siz.w(), pos.y() };
             pos = { parent_size.w() - x_offset - siz.w() + pos.x(), pos.y() };
             x_offset += padding + siz.w();
         }
@@ -192,7 +188,7 @@ inline constexpr auto ulx::context::compute_layout(
             pos = { pos.x(), y_offset + pos.y() };
             y_offset += padding + siz.h();
         } else if (align & alignbottom) {
-            pos = { pos.x(), parent_size.h() - y_offset - siz.h() };
+            pos = { pos.x(), parent_size.h() - y_offset - siz.h() + pos.y() };
             y_offset += padding + siz.h();
         }
 
@@ -238,26 +234,26 @@ inline constexpr auto ulx::context::push_elements(
             const auto& hovered_event  = elem.get_hovered_event();
 
             if (pt_hwnd == m_mainwin || pt_hwnd == m_snapwin) {
-                if (cursor_pt.x >= wfn::physical(pos.x())                     &&
-                    cursor_pt.x <= wfn::physical(pos.x() + siz.w())           &&
+                if (cursor_pt.x >= physical(pos.x())                     &&
+                    cursor_pt.x <= physical(pos.x() + siz.w())           &&
 
-                    cursor_pt.y >= wfn::physical(pos.y())                     &&
-                    cursor_pt.y <= wfn::physical(pos.y() + siz.h()) 
+                    cursor_pt.y >= physical(pos.y())                     &&
+                    cursor_pt.y <= physical(pos.y() + siz.h()) 
                 ) {
                     if (elem.get_type() == element::titlebar)
                         m_caption = true;
                 }
                 
                 if (event_valid(pressed_event, released_event, hovered_event) &&
-                    cursor_pt.x >= wfn::physical(pos.x())                     &&
-                    cursor_pt.x <= wfn::physical(pos.x() + siz.w())           &&
+                    cursor_pt.x >= physical(pos.x())                     &&
+                    cursor_pt.x <= physical(pos.x() + siz.w())           &&
 
-                    cursor_pt.y >= wfn::physical(pos.y())                     &&
-                    cursor_pt.y <= wfn::physical(pos.y() + siz.h())
+                    cursor_pt.y >= physical(pos.y())                     &&
+                    cursor_pt.y <= physical(pos.y() + siz.h())
                 ) {
                     if (elem.get_type() == element::closebtn)
-                        MoveWindow(m_snapwin, wfn::physical(pos.x()), wfn::physical(pos.y()), 
-                            wfn::physical(siz.w()), wfn::physical(siz.h()), TRUE);
+                        MoveWindow(m_snapwin, physical(pos.x()), physical(pos.y()), 
+                            physical(siz.w()), physical(siz.h()), TRUE);
                     if (pressed_event.valid())
                         m_caption = false;
                     
@@ -316,7 +312,7 @@ inline constexpr auto ulx::context::update_scene_objects() noexcept -> void {
 
     m_cursor = resetcur;
     f32 x_offset = 0, y_offset = 0;
-    push_elements(objects, render_index, {wfn::logical(m_mainwin_width), wfn::logical(m_mainwin_height)},
+    push_elements(objects, render_index, {logical(m_mainwin_width), logical(m_mainwin_height)},
         {0, 0}, m_scene.get_layout(), m_scene.get_pad(), x_offset, y_offset, m_scene.get_align(),
         cursor_pt, pt_hwnd, left_mouse_state
     );
@@ -331,7 +327,7 @@ inline constexpr auto ulx::context::set_tick(const tickcallback& callback, u64 d
 inline constexpr auto ulx::context::win_cursor() const noexcept -> point {
     POINT pt; GetCursorPos(&pt);
     ScreenToClient(m_mainwin, &pt);
-    return {wfn::logical(pt.x), wfn::logical(pt.y)};
+    return {logical(pt.x), logical(pt.y)};
 }
 inline constexpr auto ulx::context::win_max() noexcept -> void { m_maxtag = true; }
 inline constexpr auto ulx::context::win_min() noexcept -> void { m_mintag = true; }
@@ -359,14 +355,14 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT msg, WPARAM wp
 
             WNDCLASSA snap_window_class = {};
             snap_window_class.lpfnWndProc = snapwin_process;
-            snap_window_class.hInstance = wfn::hinstance;
+            snap_window_class.hInstance = hinstance;
             snap_window_class.lpszClassName = "SnapTriggerWindow";
-            log::uassert_we(RegisterClassA(&snap_window_class) != 0, "register snap trigger window class failed");
+            log::uassert_dword(RegisterClassA(&snap_window_class) != 0, "register snap trigger window class failed");
 
             ctx->m_snapwin = CreateWindowExA(WS_EX_TRANSPARENT | WS_EX_NOACTIVATE,
                 "SnapTriggerWindow", NULL, WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, hwnd, NULL,
-                wfn::hinstance, NULL);
-            log::uassert_we(ctx->m_snapwin != nullptr, "create snap tragger window failed");
+                hinstance, NULL);
+            log::uassert_dword(ctx->m_snapwin != nullptr, "create snap tragger window failed");
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(ctx));
             
             break;
@@ -392,21 +388,23 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT msg, WPARAM wp
                 return HTTOP;
             if (ctx->m_caption)                                 // caption
                 return HTCAPTION;
-
-            // another edges and corner cases
-            break;
+            break;                                              // another edges and corner cases
         } case WM_NCCALCSIZE: {
             auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
             if (!ctx || ctx->m_mainwin_titled) break;
 
-            // move titlebar out of client
             auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
             params->rgrc[0].top -= ctx->m_win_title_h;
-
-            // space for virtual titlebar
             if (IsZoomed(hwnd))
                 params->rgrc[0].top += ctx->m_client_title_h;
 
+            if (!ctx->m_dcomp_device) break;
+            int border_size = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+            ctx->m_mainwin_width = params->rgrc[0].right - params->rgrc[0].left - border_size * 2;
+            ctx->m_mainwin_height = params->rgrc[0].bottom - params->rgrc[0].top - border_size * 2;
+            ctx->update_push_constant();
+            ctx->resize_swapchain();
+            ctx->render_frame();
             break;
         } case WM_GETMINMAXINFO: {
             auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
@@ -444,22 +442,7 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT msg, WPARAM wp
             } SetCursor(LoadCursorW(nullptr, cursor));
 
             return true;
-        } case WM_PAINT: case WM_NCPAINT: {
-            auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-            if (!ctx || ctx->m_first || !ctx->m_device) { ctx->m_first = false; break; }
-        
-            RECT rc; GetClientRect(hwnd, &rc);
-            u32 w = rc.right - rc.left;
-            u32 h = rc.bottom - rc.top;
-            if (w != ctx->m_mainwin_width || h != ctx->m_mainwin_height) {
-                ctx->m_mainwin_width = w;
-                ctx->m_mainwin_height = h;
-                ctx->m_dirty = true;
-                ctx->update_push_constant();
-            }
-            ctx->render_frame();
-            Sleep(0); break;
-        }
+        } 
     }
     
     return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -496,14 +479,14 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
     if (window_size.h() < m_mainwin_minsize.h()) window_size = {window_size.w(), m_mainwin_minsize.h()};
     if (window_size.w() > m_mainwin_maxsize.w()) window_size = {m_mainwin_maxsize.w(), window_size.h()};
     if (window_size.h() > m_mainwin_maxsize.h()) window_size = {window_size.w(), m_mainwin_maxsize.h()};
-    m_mainwin_minsize = {wfn::physical(m_mainwin_minsize.w()), wfn::physical(m_mainwin_minsize.h())};
-    m_mainwin_maxsize = {wfn::physical(m_mainwin_maxsize.w()), wfn::physical(m_mainwin_maxsize.h())};
+    m_mainwin_minsize = {physical(m_mainwin_minsize.w()), physical(m_mainwin_minsize.h())};
+    m_mainwin_maxsize = {physical(m_mainwin_maxsize.w()), physical(m_mainwin_maxsize.h())};
 
 
-    u32 physical_window_width = wfn::physical(window_size.w());
-    u32 physical_window_height = wfn::physical(window_size.h());
-    i32 physical_window_x = wfn::physical(window_pos.x());
-    i32 physical_window_y = wfn::physical(window_pos.y());
+    u32 physical_window_width = physical(window_size.w());
+    u32 physical_window_height = physical(window_size.h());
+    i32 physical_window_x = physical(window_pos.x());
+    i32 physical_window_y = physical(window_pos.y());
 
     DWORD window_style = WS_OVERLAPPED | WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
 
@@ -525,7 +508,7 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
     main_window_class.cbSize = sizeof(WNDCLASSEXW);
     main_window_class.style = CS_HREDRAW | CS_VREDRAW;
     main_window_class.lpfnWndProc = win32_process;
-    main_window_class.hInstance = wfn::hinstance;
+    main_window_class.hInstance = hinstance;
     main_window_class.hCursor = LoadCursorW(NULL, IDC_ARROW);
     main_window_class.lpszClassName = window_wide_class_name.c_str();
     if (icon_file_path.exists()) {
@@ -533,13 +516,13 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
             NULL, window_wide_icon.c_str(), IMAGE_ICON, 0, 0, LR_LOADFROMFILE ));
         main_window_class.hIcon = icon;
         main_window_class.hIconSm = icon;
-    } log::uassert_we(RegisterClassExW(&main_window_class) != 0, "register main window class failed");
+    } log::uassert_dword(RegisterClassExW(&main_window_class) != 0, "register main window class failed");
 
     m_mainwin = CreateWindowExW(
         0, window_wide_class_name.c_str(), window_wide_title.c_str(),
         window_style, physical_window_x, physical_window_y, physical_window_width, physical_window_height,
-        NULL, NULL, wfn::hinstance, this);
-    log::uassert_we(m_mainwin != nullptr, "create main window failed");
+        NULL, NULL, hinstance, this);
+    log::uassert_dword(m_mainwin != nullptr, "create main window failed");
 
     SetWindowLongPtrW(m_mainwin, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
 
@@ -572,15 +555,6 @@ inline constexpr ulx::context::~context() noexcept {
 
 inline constexpr auto ulx::context::exec() noexcept -> int {
     MSG msg{}; while (true) {
-        RECT rc; GetClientRect(m_mainwin, &rc);
-        u32 w = rc.right - rc.left;
-        u32 h = rc.bottom - rc.top;
-        if (w != m_mainwin_width || h != m_mainwin_height) {
-            m_mainwin_width = w;
-            m_mainwin_height = h;
-            m_dirty = true;
-            update_push_constant();
-        }
         render_frame();
         Sleep(1);
         
@@ -599,26 +573,26 @@ inline constexpr auto ulx::context::win_set_maxsize(const ulx::size& size) noexc
 inline constexpr auto ulx::context::win_show() const noexcept -> void { ShowWindow(m_mainwin, SW_SHOW); UpdateWindow(m_mainwin); }
 inline constexpr auto ulx::context::win_hide() const noexcept -> void { ShowWindow(m_mainwin, SW_HIDE); UpdateWindow(m_mainwin); }
 inline constexpr auto ulx::context::exit() const noexcept -> void { PostMessageW(m_mainwin, WM_CLOSE, 0, 0); }
-inline constexpr auto ulx::context::win_size() const noexcept -> ulx::size { return {wfn::logical(m_mainwin_width), wfn::logical(m_mainwin_height)}; }
-inline constexpr auto ulx::context::win_width() const noexcept -> f32 { return wfn::logical(m_mainwin_width); }
-inline constexpr auto ulx::context::win_height() const noexcept -> f32 { return wfn::logical(m_mainwin_height); }
+inline constexpr auto ulx::context::win_size() const noexcept -> ulx::size { return {logical(m_mainwin_width), logical(m_mainwin_height)}; }
+inline constexpr auto ulx::context::win_width() const noexcept -> f32 { return logical(m_mainwin_width); }
+inline constexpr auto ulx::context::win_height() const noexcept -> f32 { return logical(m_mainwin_height); }
 inline constexpr auto ulx::context::win_pos() const noexcept -> point {
     RECT window_rect{}; GetWindowRect(m_mainwin, &window_rect);
-    return {wfn::logical(window_rect.left), wfn::logical(window_rect.top)};
+    return {logical(window_rect.left), logical(window_rect.top)};
 }
 inline constexpr auto ulx::context::win_x() const noexcept -> f32 { return win_pos().x(); }
 inline constexpr auto ulx::context::win_y() const noexcept -> f32 { return win_pos().y(); }
 
 
 inline constexpr auto ulx::context::win_move(const point& pos) noexcept -> void {
-    i32 physical_x = wfn::physical(pos.x());
-    i32 physical_y = wfn::physical(pos.y());
+    i32 physical_x = physical(pos.x());
+    i32 physical_y = physical(pos.y());
     MoveWindow(m_mainwin, physical_x, physical_y, m_mainwin_width, m_mainwin_height, TRUE);
 }
 
 inline constexpr auto ulx::context::win_resize(const ulx::size& size) noexcept -> void {
-    u32 physical_width = wfn::physical(size.w());
-    u32 physical_height = wfn::physical(size.h());
+    u32 physical_width = physical(size.w());
+    u32 physical_height = physical(size.h());
     MoveWindow(m_mainwin, win_x(), win_y(), physical_width, physical_height, TRUE);
     m_mainwin_width = physical_width;
     m_mainwin_height = physical_height;
@@ -664,7 +638,7 @@ inline constexpr auto ulx::context::create_vulkan_instance() noexcept -> void {
         vulkan_instance_create_info.pNext = &debug_utils_messenger_create_info;
     #endif
 
-    log::uassert_vkrs(vkCreateInstance(&vulkan_instance_create_info, VK_NULL_HANDLE, &m_vulkan_instance),
+    log::uassert_vkresult(vkCreateInstance(&vulkan_instance_create_info, VK_NULL_HANDLE, &m_vulkan_instance),
         "create vulkan instance failed");
 }
 
@@ -677,7 +651,7 @@ inline constexpr auto ulx::context::create_debug_messenger() noexcept -> void {
         log::uassert(vkCreateDebugUtilsMessengerEXT != VK_NULL_HANDLE,
             "get function pointer vkCreateDebugUtilsMessengerEXT() failed");
 
-        log::uassert_vkrs(vkCreateDebugUtilsMessengerEXT(m_vulkan_instance, &debug_utils_messenger_create_info, VK_NULL_HANDLE, &m_debug_messenger),
+        log::uassert_vkresult(vkCreateDebugUtilsMessengerEXT(m_vulkan_instance, &debug_utils_messenger_create_info, VK_NULL_HANDLE, &m_debug_messenger),
             "create debug utils messenger failed");
     #endif
 }
@@ -764,7 +738,7 @@ inline constexpr auto ulx::context::create_logical_device() noexcept -> void {
     device_create_info.enabledExtensionCount = vkr::enabled_extension_count;
     device_create_info.ppEnabledExtensionNames = vkr::enabled_extensions;
     device_create_info.pNext = &features12;
-    log::uassert_vkrs(vkCreateDevice(m_physical_device, &device_create_info, VK_NULL_HANDLE, &m_device),
+    log::uassert_vkresult(vkCreateDevice(m_physical_device, &device_create_info, VK_NULL_HANDLE, &m_device),
         "create physical device failed");
 
     m_device_queues = vkc::device_queues(m_device, m_physical_device_infos);
@@ -774,8 +748,8 @@ inline constexpr auto ulx::context::create_window_surface() noexcept -> void {
     VkWin32SurfaceCreateInfoKHR win32_surface_create_info{};
     win32_surface_create_info.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
     win32_surface_create_info.hwnd = m_mainwin;
-    win32_surface_create_info.hinstance = ulx::wfn::hinstance;
-    log::uassert_vkrs(vkCreateWin32SurfaceKHR(m_vulkan_instance, &win32_surface_create_info, VK_NULL_HANDLE, &m_window_surface),
+    win32_surface_create_info.hinstance = ulx::hinstance;
+    log::uassert_vkresult(vkCreateWin32SurfaceKHR(m_vulkan_instance, &win32_surface_create_info, VK_NULL_HANDLE, &m_window_surface),
         "create surface failed");
 }
 
@@ -787,7 +761,7 @@ inline constexpr auto ulx::context::create_shader_module(unsigned char* code, un
     shader_module_create_info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
     shader_module_create_info.codeSize = length;
     shader_module_create_info.pCode = reinterpret_cast<u32*>(code);
-    log::uassert_vkrs(vkCreateShaderModule(m_device, &shader_module_create_info, VK_NULL_HANDLE, &shader_module),
+    log::uassert_vkresult(vkCreateShaderModule(m_device, &shader_module_create_info, VK_NULL_HANDLE, &shader_module),
         "create {} shader module failed", [length]() {
             if (length == vertex_shader_len) return "vertex";
             return "fragment";
@@ -909,7 +883,7 @@ inline constexpr auto ulx::context::create_graphics_pipeline() noexcept -> void 
     pipeline_layout_create_info.pPushConstantRanges = &push_constant_range;
     pipeline_layout_create_info.setLayoutCount = 1;
     pipeline_layout_create_info.pSetLayouts = &m_descriptor_set_layout;
-    log::uassert_vkrs(vkCreatePipelineLayout(m_device, &pipeline_layout_create_info, VK_NULL_HANDLE, &m_pipeline_layout),
+    log::uassert_vkresult(vkCreatePipelineLayout(m_device, &pipeline_layout_create_info, VK_NULL_HANDLE, &m_pipeline_layout),
         "create pipeline layout failed");
 
     path cache_file_path = m_cache_path.with("vkcache.bin");
@@ -921,7 +895,7 @@ inline constexpr auto ulx::context::create_graphics_pipeline() noexcept -> void 
     pipeline_cache_create_info.pInitialData = cache_data.data();
 
     VkPipelineCache pipeline_cache;
-    log::uassert_vkrs(vkCreatePipelineCache(m_device, &pipeline_cache_create_info, nullptr, &pipeline_cache),
+    log::uassert_vkresult(vkCreatePipelineCache(m_device, &pipeline_cache_create_info, nullptr, &pipeline_cache),
         "create pipeline cache failed");
 
     VkGraphicsPipelineCreateInfo graphics_pipeline_create_info{};
@@ -941,7 +915,7 @@ inline constexpr auto ulx::context::create_graphics_pipeline() noexcept -> void 
     graphics_pipeline_create_info.subpass = 0;
     graphics_pipeline_create_info.basePipelineHandle = VK_NULL_HANDLE;
     graphics_pipeline_create_info.basePipelineIndex = -1;
-    log::uassert_vkrs(vkCreateGraphicsPipelines(m_device, pipeline_cache, 1, &graphics_pipeline_create_info, VK_NULL_HANDLE, &m_graphics_pipeline),
+    log::uassert_vkresult(vkCreateGraphicsPipelines(m_device, pipeline_cache, 1, &graphics_pipeline_create_info, VK_NULL_HANDLE, &m_graphics_pipeline),
         "create graphics pipeline failed");
 
     u64 cache_data_size;
@@ -991,7 +965,7 @@ inline constexpr auto ulx::context::create_render_pass() noexcept -> void {
     render_pass_create_info.pSubpasses = &subpass_description;
     render_pass_create_info.dependencyCount = 1;
     render_pass_create_info.pDependencies = &subpass_dependency;
-    log::uassert_vkrs(vkCreateRenderPass(m_device, &render_pass_create_info, VK_NULL_HANDLE, &m_render_pass),
+    log::uassert_vkresult(vkCreateRenderPass(m_device, &render_pass_create_info, VK_NULL_HANDLE, &m_render_pass),
         "create renderpass failed");
 }
 
@@ -1000,7 +974,7 @@ inline constexpr auto ulx::context::create_command_pool() noexcept -> void {
     command_pool_create_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     command_pool_create_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     command_pool_create_info.queueFamilyIndex = m_physical_device_infos.queue_family_indices.graphics_queue_family_index.value();
-    log::uassert_vkrs(vkCreateCommandPool(m_device, &command_pool_create_info, VK_NULL_HANDLE, &m_command_pool),
+    log::uassert_vkresult(vkCreateCommandPool(m_device, &command_pool_create_info, VK_NULL_HANDLE, &m_command_pool),
         "create commandpool failed");
 }
 
@@ -1012,7 +986,7 @@ inline constexpr auto ulx::context::create_command_buffers() noexcept -> void {
     command_buffer_allocate_info.commandPool = m_command_pool;
     command_buffer_allocate_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     command_buffer_allocate_info.commandBufferCount = static_cast<ulx::u32>(m_command_buffers.size());
-    log::uassert_vkrs(vkAllocateCommandBuffers(m_device, &command_buffer_allocate_info, m_command_buffers.data()),
+    log::uassert_vkresult(vkAllocateCommandBuffers(m_device, &command_buffer_allocate_info, m_command_buffers.data()),
         "create commandbuffer failed");
 }
 
@@ -1023,7 +997,7 @@ inline constexpr auto ulx::context::create_sync_objects() noexcept -> void {
 
     m_in_flight_fences.resize(m_max_frames);
     for (u64 i = 0; i < m_max_frames; i++)
-        log::uassert_vkrs(vkCreateFence(m_device, &fence_create_info, VK_NULL_HANDLE, &m_in_flight_fences[i]),
+        log::uassert_vkresult(vkCreateFence(m_device, &fence_create_info, VK_NULL_HANDLE, &m_in_flight_fences[i]),
             "create fence {} failed", i);
 }
 
@@ -1081,7 +1055,7 @@ inline constexpr auto ulx::context::record_command_buffer(VkCommandBuffer comman
     command_buffer_begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     command_buffer_begin_info.flags = 0;
     command_buffer_begin_info.pInheritanceInfo = VK_NULL_HANDLE;
-    log::uassert_vkrs(vkBeginCommandBuffer(command_buffer, &command_buffer_begin_info),
+    log::uassert_vkresult(vkBeginCommandBuffer(command_buffer, &command_buffer_begin_info),
         "begin commandbuffer failed");
 
     VkClearValue clear_color = {{{m_back_color.r1(), m_back_color.g1(), m_back_color.b1(), m_back_color.a1()}}};
@@ -1120,34 +1094,43 @@ inline constexpr auto ulx::context::record_command_buffer(VkCommandBuffer comman
     vkCmdDrawIndexed(command_buffer, static_cast<u32>(m_indices.size()), 1, 0, 0, 0);
 
     vkCmdEndRenderPass(command_buffer);
-    log::uassert_vkrs(vkEndCommandBuffer(command_buffer),
+    log::uassert_vkresult(vkEndCommandBuffer(command_buffer),
         "end commandbuffer failed");
 }
 
 inline constexpr auto ulx::context::resize_swapchain() noexcept -> void {
-    CloseHandle(m_shared_handle);
-    m_render_target_view->Release();
+    if (m_shared_handle) CloseHandle(m_shared_handle);
+    m_shared_handle = nullptr;
+    if (m_sharedtex) m_sharedtex->Release();
+    m_sharedtex = nullptr;
     m_shared_image.release(m_device);
     vkFreeMemory(m_device, m_shared_memory, nullptr);
+    m_shared_memory = VK_NULL_HANDLE;
     vkDestroyFramebuffer(m_device, m_shared_framebuffer, nullptr);
-    log::uassert_hrs(m_swapchain->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, 0),
+    m_shared_framebuffer = VK_NULL_HANDLE;
+    
+    log::uassert_hresult(m_swapchain->ResizeBuffers(0, m_mainwin_width, m_mainwin_height, DXGI_FORMAT_UNKNOWN, 0),
         "resize swapchain buffers failed");
 
-    create_render_target_view();
+    create_shared_texture();
     create_shared_texture();
     create_shared_image();
     allocate_shared_image_memory();
     create_shared_image_view();
     create_shared_framebuffer();
 
-    m_dirty = false;
+    // DirectComposition 需要重新提交
+    if (m_dcomp_device) {
+        log::uassert_hresult(m_dcomp_device->Commit(),
+            "commit dcomp after resize failed");
+    }
 }
 
 inline constexpr auto ulx::context::render_frame() noexcept -> void {
     if (m_maxtag) { ShowWindow(m_mainwin, SW_MAXIMIZE); m_maxtag = false; }
     if (m_mintag) { ShowWindow(m_mainwin, SW_MINIMIZE); m_mintag = false; }
     if (m_restoretag) { ShowWindow(m_mainwin, SW_RESTORE); m_restoretag = false; }
-    
+
     if (IsIconic(m_mainwin) || m_mainwin_width == 0 || m_mainwin_height == 0) {
         RECT rect; GetClientRect(m_mainwin, &rect);
         m_mainwin_width = rect.right - rect.left;
@@ -1156,7 +1139,6 @@ inline constexpr auto ulx::context::render_frame() noexcept -> void {
     }
 
     vkWaitForFences(m_device, 1, &m_in_flight_fences[m_current_frame], VK_TRUE, UINT64_MAX);
-    if (m_dirty) resize_swapchain();
 
     update_scene_objects();
     update_object_buffers();
@@ -1169,17 +1151,17 @@ inline constexpr auto ulx::context::render_frame() noexcept -> void {
     submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submit_info.commandBufferCount = 1;
     submit_info.pCommandBuffers = &m_command_buffers[m_current_frame];
-    log::uassert_vkrs(vkQueueSubmit(m_device_queues.graphics_queue, 1, &submit_info, m_in_flight_fences[m_current_frame]),
+    log::uassert_vkresult(vkQueueSubmit(m_device_queues.graphics_queue, 1, &submit_info, m_in_flight_fences[m_current_frame]),
         "submit graphics queue failed");
 
     vkWaitForFences(m_device, 1, &m_in_flight_fences[m_current_frame], VK_TRUE, UINT64_MAX);
 
-    dxptr<ID3D11Texture2D> backbuf = nullptr;
-    log::uassert_hrs(m_swapchain->GetBuffer(0, IID_PPV_ARGS(&backbuf)),
+    dxptr<ID3D11Texture2D> backbuffer = nullptr;
+    log::uassert_hresult(m_swapchain->GetBuffer(0, IID_PPV_ARGS(&backbuffer)),
         "get swaochain backbuffer failed");
-    m_d3d_device_context->CopyResource(backbuf.Get(), m_shared_texture);
-    m_d3d_device_context->Flush();
-    m_swapchain->Present(1, D3D11_MAP_FLAG_DO_NOT_WAIT);
+    m_context->CopyResource(backbuffer.Get(), m_sharedtex);
+    m_context->Flush();
+    m_swapchain->Present(1, 0);
 
     m_current_frame = (m_current_frame + 1) % m_max_frames;
     auto elapsed = ms_cast(steady::now() - m_lasttime).count();
@@ -1201,7 +1183,7 @@ inline constexpr auto ulx::context::create_descriptor_set_layout() noexcept -> v
     descriptor_set_layout_create_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     descriptor_set_layout_create_info.bindingCount = 1;
     descriptor_set_layout_create_info.pBindings = &descriptor_set_layout_binding;
-    log::uassert_vkrs(vkCreateDescriptorSetLayout(m_device, &descriptor_set_layout_create_info, nullptr, &m_descriptor_set_layout),
+    log::uassert_vkresult(vkCreateDescriptorSetLayout(m_device, &descriptor_set_layout_create_info, nullptr, &m_descriptor_set_layout),
         "create descriptor set layout failed");
 }
 
@@ -1218,7 +1200,7 @@ inline constexpr auto ulx::context::create_descriptor_pools() noexcept -> void {
     pool_info.pPoolSizes = &descpool_size;
     pool_info.maxSets = m_max_frames;
     pool_info.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
-    log::uassert_vkrs(vkCreateDescriptorPool(m_device, &pool_info, nullptr, &m_descriptor_pool),
+    log::uassert_vkresult(vkCreateDescriptorPool(m_device, &pool_info, nullptr, &m_descriptor_pool),
         "create descriptor pool failed");
 
     for (u32 i = 0; i < m_max_frames; i++) {
@@ -1227,7 +1209,7 @@ inline constexpr auto ulx::context::create_descriptor_pools() noexcept -> void {
         descset_allocinfo.descriptorPool = m_descriptor_pool;
         descset_allocinfo.descriptorSetCount = 1;
         descset_allocinfo.pSetLayouts = &m_descriptor_set_layout;
-        log::uassert_vkrs(vkAllocateDescriptorSets(m_device, &descset_allocinfo, &m_descriptor_sets[i]),
+        log::uassert_vkresult(vkAllocateDescriptorSets(m_device, &descset_allocinfo, &m_descriptor_sets[i]),
             "allocate descriptor set {} failed", i);
     }
 
@@ -1274,7 +1256,7 @@ inline constexpr auto ulx::context::map_textures() noexcept -> void {
         texmem_allocinfo.memoryTypeIndex = vka::find_memory_type(
             m_physical_device, texmem_reqs.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
-        log::uassert_vkrs(vkAllocateMemory(m_device, &texmem_allocinfo, nullptr, &tex.m_memory),
+        log::uassert_vkresult(vkAllocateMemory(m_device, &texmem_allocinfo, nullptr, &tex.m_memory),
             "allocate texture memory failed");
         vkBindImageMemory(m_device, tex.m_image, tex.m_memory, 0);
     }
@@ -1332,7 +1314,7 @@ inline constexpr auto ulx::context::create_texture_sampler() noexcept -> void {
     sampler_create_info.mipLodBias = 0.0f;
     sampler_create_info.minLod = 0.0f;
     sampler_create_info.maxLod = 0.0f;
-    log::uassert_vkrs(vkCreateSampler(m_device, &sampler_create_info, nullptr, &m_texture_sampler),
+    log::uassert_vkresult(vkCreateSampler(m_device, &sampler_create_info, nullptr, &m_texture_sampler),
         "creat texture sampler failed");
 }
 
@@ -1376,7 +1358,7 @@ inline constexpr auto ulx::context::update_textures() noexcept -> void {
         texmem_allocinfo.allocationSize = texmem_reqs.size;
         texmem_allocinfo.memoryTypeIndex = vka::find_memory_type(
             m_physical_device, texmem_reqs.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        log::uassert_vkrs(vkAllocateMemory(m_device, &texmem_allocinfo, nullptr, &tex.m_memory),
+        log::uassert_vkresult(vkAllocateMemory(m_device, &texmem_allocinfo, nullptr, &tex.m_memory),
             "allocate texture memory failed");
         vkBindImageMemory(m_device, tex.m_image, tex.m_memory, 0);
     }
@@ -1436,7 +1418,7 @@ inline constexpr auto ulx::context::create_texture(u64 i) noexcept -> void {
     teximg_ci.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     teximg_ci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     teximg_ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    log::uassert_vkrs(vkCreateImage(m_device, &teximg_ci, VK_NULL_HANDLE, &tex.m_image),
+    log::uassert_vkresult(vkCreateImage(m_device, &teximg_ci, VK_NULL_HANDLE, &tex.m_image),
         "create image {} failed", i);
 }
 
@@ -1456,43 +1438,46 @@ inline constexpr auto ulx::context::create_textures() noexcept -> VkDeviceSize {
 inline constexpr auto ulx::context::create_swapchain() noexcept -> void {
     UINT create_device_flags = 0;
     D3D_FEATURE_LEVEL feature_levels[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0 };
-    log::uassert_hrs(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, create_device_flags,
-        feature_levels, ARRAYSIZE(feature_levels), D3D11_SDK_VERSION, &m_d3d_device, nullptr, &m_d3d_device_context),
+    log::uassert_hresult(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, create_device_flags,
+        feature_levels, ARRAYSIZE(feature_levels), D3D11_SDK_VERSION, &m_ddevice, nullptr, &m_context),
         "create device failed");
 
     dxptr<IDXGIDevice>   dxgi_device = nullptr;
     dxptr<IDXGIAdapter>  adapter     = nullptr;
     dxptr<IDXGIFactory2> factory     = nullptr;
 
-    log::uassert_hrs(m_d3d_device->QueryInterface(__uuidof(IDXGIDevice), (void**)&dxgi_device),
+    log::uassert_hresult(m_ddevice->QueryInterface(__uuidof(IDXGIDevice), static_cast<void**>(&dxgi_device)),
         "query Direct3D device interface to DirectX Graphics Infrastructure device interface failed");
+    log::uassert_hresult(dxgi_device->GetAdapter(&adapter), "get adapter failed");
+    log::uassert_hresult(adapter->GetParent(IID_PPV_ARGS(&factory)), "get adapter parent failed");
 
-    log::uassert_hrs(dxgi_device->GetAdapter(&adapter), "get adapter failed");
-    log::uassert_hrs(adapter->GetParent(IID_PPV_ARGS(&factory)), "get adapter parent failed");
-
-    DXGI_SWAP_CHAIN_DESC1 swapchain_create_info = {};
+    DXGI_SWAP_CHAIN_DESC1 swapchain_create_info{};
     swapchain_create_info.Width              = m_mainwin_width;
     swapchain_create_info.Height             = m_mainwin_height;
     swapchain_create_info.Format             = DXGI_FORMAT_R8G8B8A8_UNORM;
     swapchain_create_info.SampleDesc.Count   = 1;
     swapchain_create_info.SampleDesc.Quality = 0;
     swapchain_create_info.BufferUsage        = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    swapchain_create_info.BufferCount        = 1;
-    swapchain_create_info.SwapEffect         = DXGI_SWAP_EFFECT_DISCARD;
+    swapchain_create_info.BufferCount        = 2;
+    swapchain_create_info.SwapEffect         = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
     swapchain_create_info.Scaling            = DXGI_SCALING_STRETCH;
     swapchain_create_info.AlphaMode          = DXGI_ALPHA_MODE_UNSPECIFIED;
     swapchain_create_info.Flags              = 0;
-    log::uassert_hrs(factory->CreateSwapChainForHwnd(m_d3d_device, m_mainwin, &swapchain_create_info, nullptr, nullptr, &m_swapchain),
+    log::uassert_hresult(factory->CreateSwapChainForComposition(m_ddevice, &swapchain_create_info, nullptr, &m_swapchain),
         "create swapchain failed");
-}
-
-inline constexpr auto ulx::context::create_render_target_view() noexcept -> void {
-    dxptr<ID3D11Texture2D> backbuffer = nullptr;
-    log::uassert_hrs(m_swapchain->GetBuffer(0, IID_PPV_ARGS(&backbuffer)),
-        "get swapchain backbuffer failed");
-
-    log::uassert_hrs(m_d3d_device->CreateRenderTargetView(backbuffer.Get(), nullptr, &m_render_target_view),
-        "create surface failed");
+    
+    auto dcomp_dll = LoadLibraryW(L"dcomp.dll");
+    using t_DCompositionCreateDevice = HRESULT (*)(IDXGIDevice*, const IID&, void**);
+    auto DCompositionCreateDevice = reinterpret_cast<t_DCompositionCreateDevice>(GetProcAddress(dcomp_dll, "DCompositionCreateDevice"));
+    log::uassert(DCompositionCreateDevice != nullptr, "get DCompositionCreateDevice function failed");
+    
+    log::uassert_hresult(DCompositionCreateDevice(dxgi_device.Get(), __uuidof(IDCompositionDevice), reinterpret_cast<void**>(&m_dcomp_device)), 
+        "create dcomp device failed");
+    log::uassert_hresult(m_dcomp_device->CreateTargetForHwnd(m_mainwin, TRUE, &m_dcomp_target), "create dcomp target failed");
+    log::uassert_hresult(m_dcomp_device->CreateVisual(&m_dcomp_visual), "create dcomp visual failed");
+    log::uassert_hresult(m_dcomp_visual->SetContent(m_swapchain), "set visual content failed");
+    log::uassert_hresult(m_dcomp_target->SetRoot(m_dcomp_visual), "set target root failed");
+    log::uassert_hresult(m_dcomp_device->Commit(), "commit dcomp failed");
 }
 
 inline constexpr auto ulx::context::create_shared_texture() noexcept -> void {
@@ -1507,24 +1492,26 @@ inline constexpr auto ulx::context::create_shared_texture() noexcept -> void {
     texture_create_info.CPUAccessFlags = 0;
     texture_create_info.ArraySize      = 1;
     texture_create_info.MipLevels      = 1;
-    log::uassert_hrs(m_d3d_device->CreateTexture2D(&texture_create_info, nullptr, &m_shared_texture),
+    log::uassert_hresult(m_ddevice->CreateTexture2D(&texture_create_info, nullptr, &m_sharedtex),
         "create shared texture failed");
 
     dxptr<IDXGIResource1> resource = nullptr;
-    log::uassert_hrs(m_shared_texture->QueryInterface(IID_PPV_ARGS(&resource)),
+    log::uassert_hresult(m_sharedtex->QueryInterface(IID_PPV_ARGS(&resource)),
         "query shared texture interface to DirectX Graphics Infrastructure resource interface failed");
 
-    log::uassert_hrs(resource->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE, nullptr, &m_shared_handle),
+    log::uassert_hresult(resource->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE, nullptr, &m_shared_handle),
         "create shared resource handle failed");
 }
 
 inline constexpr auto ulx::context::destroy_dxgi_objects() noexcept -> void {
     if (m_shared_handle) CloseHandle(m_shared_handle);
-    if (m_render_target_view) m_render_target_view->Release();
-    if (m_shared_texture) m_shared_texture->Release();
+    if (m_sharedtex) m_sharedtex->Release();
     if (m_swapchain) m_swapchain->Release();
-    if (m_d3d_device_context) m_d3d_device_context->Release();
-    if (m_d3d_device) m_d3d_device->Release();
+    if (m_context) m_context->Release();
+    if (m_ddevice) m_ddevice->Release();
+    if (m_dcomp_visual) m_dcomp_visual->Release();
+    if (m_dcomp_target) m_dcomp_target->Release();
+    if (m_dcomp_device) m_dcomp_device->Release();
 }
 
 inline constexpr auto ulx::context::allocate_shared_image_memory() noexcept -> void {
@@ -1557,10 +1544,10 @@ inline constexpr auto ulx::context::allocate_shared_image_memory() noexcept -> v
     alloc.pNext           = &import_info;
     alloc.allocationSize  = memreqs.size;
     alloc.memoryTypeIndex = memidx;
-    log::uassert_vkrs(vkAllocateMemory(m_device, &alloc, nullptr, &m_shared_memory),
+    log::uassert_vkresult(vkAllocateMemory(m_device, &alloc, nullptr, &m_shared_memory),
         "allocate shared memory failed");
 
-    log::uassert_vkrs(vkBindImageMemory(m_device, m_shared_image.m_image, m_shared_memory, 0),
+    log::uassert_vkresult(vkBindImageMemory(m_device, m_shared_image.m_image, m_shared_memory, 0),
         "bind shared image memory failed");
 }
 
@@ -1578,14 +1565,13 @@ inline constexpr auto ulx::context::create_shared_framebuffer() noexcept -> void
     framebuffer_create_info.width = m_mainwin_width;
     framebuffer_create_info.height = m_mainwin_height;
     framebuffer_create_info.layers = 1;
-    log::uassert_vkrs(vkCreateFramebuffer(m_device, &framebuffer_create_info, nullptr, &m_shared_framebuffer),
+    log::uassert_vkresult(vkCreateFramebuffer(m_device, &framebuffer_create_info, nullptr, &m_shared_framebuffer),
         "create framebuffer failed");
 }
 
 inline constexpr auto ulx::context::create_d3d_objects() noexcept -> void {
     check_shared_image_support();
     create_swapchain();
-    create_render_target_view();
     create_shared_texture();
 
     create_shared_image();
@@ -1618,7 +1604,7 @@ inline constexpr auto ulx::context::check_shared_image_support() noexcept -> voi
     auto vkGetPhysicalDeviceImageFormatProperties2 = reinterpret_cast<PFN_vkGetPhysicalDeviceImageFormatProperties2>(
         vkGetInstanceProcAddr(m_vulkan_instance, "vkGetPhysicalDeviceImageFormatProperties2"));
 
-    log::uassert_vkrs(vkGetPhysicalDeviceImageFormatProperties2(m_physical_device, &physical_device_image_format_info, &image_format_properties),
+    log::uassert_vkresult(vkGetPhysicalDeviceImageFormatProperties2(m_physical_device, &physical_device_image_format_info, &image_format_properties),
         "get physicaldevice image format properties failed");
 
     VkExternalMemoryProperties& external_memory_properties = external_image_format_properties.externalMemoryProperties;
@@ -1686,7 +1672,7 @@ inline constexpr auto ulx::context::create_shared_image() noexcept -> void {
     image_create_info.usage         = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     image_create_info.sharingMode   = VK_SHARING_MODE_EXCLUSIVE;
     image_create_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    log::uassert_vkrs(vkCreateImage(m_device, &image_create_info, nullptr, &m_shared_image.m_image),
+    log::uassert_vkresult(vkCreateImage(m_device, &image_create_info, nullptr, &m_shared_image.m_image),
         "create shared image failed");
 }
 

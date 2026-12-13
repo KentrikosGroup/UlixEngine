@@ -109,19 +109,19 @@ namespace ulx::log {
         }
 
         template<typename... t_args>
-        inline static constexpr auto uassert_vkrs(VkResult rs, strvw fmt, t_args&&... args) noexcept -> void {
+        inline static constexpr auto uassert_vkresult(VkResult rs, strvw fmt, t_args&&... args) noexcept -> void {
             if (rs != VK_SUCCESS)
                 uerror("{}, error code: {} ({})", rtformats(fmt, args...), rs, strvkrs(rs));
         }
 
         template<typename... t_args>
-        inline static constexpr auto uassert_hrs(HRESULT rs, strvw fmt, t_args&&... args) noexcept -> void {
+        inline static constexpr auto uassert_hresult(HRESULT rs, strvw fmt, t_args&&... args) noexcept -> void {
             if (FAILED(rs))
                 uerror("{}, error code: {} ({})", rtformats(fmt, args...), rs, strhrs(rs));
         }
 
         template<typename... t_args>
-        inline static constexpr auto uassert_we(bool condition, strvw fmt, t_args&&... args) noexcept -> void {
+        inline static constexpr auto uassert_dword(bool condition, strvw fmt, t_args&&... args) noexcept -> void {
             if (!condition) {
                 DWORD err = GetLastError();
                 uerror("{}, error code: {} ({})", rtformats(fmt, args...), err, strwe(err));

@@ -14,6 +14,7 @@
 #include <ulix/__inside_impl/atlas_texture_merger.hpp>
 #include <ulix/__inside_impl/texture_image_manager.hpp>
 
+#include <dcomp.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <wrl/client.h>
@@ -63,8 +64,7 @@ namespace ulx {
             color m_back_color;
             cursor m_cursor = cursor::resetcur;
 
-            bool m_first = true,
-                 m_dirty = false;
+            bool m_first = true;
         private:
             constexpr auto update_push_constant() noexcept -> void;
             constexpr auto update_scene_objects() noexcept -> void;
@@ -219,14 +219,15 @@ namespace ulx {
 
         // DXGI objects
         private:
-            ID3D11Device*           m_d3d_device                = nullptr;
-            ID3D11DeviceContext*    m_d3d_device_context        = nullptr;
-            IDXGISwapChain1*        m_swapchain                 = nullptr;
-            ID3D11RenderTargetView* m_render_target_view        = nullptr;
-            ID3D11Texture2D*        m_shared_texture            = nullptr;
+            ID3D11Device*           m_ddevice        = nullptr;
+            ID3D11DeviceContext*    m_context        = nullptr;
+            IDXGISwapChain1*        m_swapchain      = nullptr;
+            ID3D11Texture2D*        m_sharedtex      = nullptr;
+            IDCompositionDevice*    m_dcomp_device   = nullptr;
+            IDCompositionTarget*    m_dcomp_target   = nullptr;
+            IDCompositionVisual*    m_dcomp_visual   = nullptr;
 
             constexpr auto create_d3d_objects() noexcept -> void;
-            constexpr auto create_render_target_view() noexcept -> void;
             constexpr auto create_swapchain() noexcept -> void;
             constexpr auto check_shared_image_support() noexcept -> void;
             constexpr auto resize_swapchain() noexcept -> void;

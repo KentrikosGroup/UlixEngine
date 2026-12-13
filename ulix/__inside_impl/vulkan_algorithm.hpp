@@ -40,30 +40,30 @@ namespace ulx::vka {
         command_buffer_allocate_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
         command_buffer_allocate_info.commandBufferCount = 1;
         command_buffer_allocate_info.commandPool = command_pool;
-        log::uassert_vkrs(vkAllocateCommandBuffers(device, &command_buffer_allocate_info, &commandbuffer), 
+        log::uassert_vkresult(vkAllocateCommandBuffers(device, &command_buffer_allocate_info, &commandbuffer), 
             "allocate single time command buffer failed");
 
         VkCommandBufferBeginInfo command_buffer_begin_info{};
         command_buffer_begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
         command_buffer_begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        log::uassert_vkrs(vkBeginCommandBuffer(commandbuffer, &command_buffer_begin_info), 
+        log::uassert_vkresult(vkBeginCommandBuffer(commandbuffer, &command_buffer_begin_info), 
             "begin single time command buffer failed");
 
         return commandbuffer;
     }
 
     inline static constexpr auto end_single_time_command_buffer(VkDevice device, VkQueue queue, VkCommandPool command_pool, VkCommandBuffer command_buffer) noexcept -> void {
-        log::uassert_vkrs(vkEndCommandBuffer(command_buffer), 
+        log::uassert_vkresult(vkEndCommandBuffer(command_buffer), 
             "end single time command buffer failed");
 
         VkSubmitInfo submit_info{};
         submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
         submit_info.commandBufferCount = 1;
         submit_info.pCommandBuffers = &command_buffer;
-        log::uassert_vkrs(vkQueueSubmit(queue, 1, &submit_info, nullptr), 
+        log::uassert_vkresult(vkQueueSubmit(queue, 1, &submit_info, nullptr), 
             "submit single time command buffer failed");
 
-        log::uassert_vkrs(vkQueueWaitIdle(queue), "wait queue idle failed");
+        log::uassert_vkresult(vkQueueWaitIdle(queue), "wait queue idle failed");
         vkFreeCommandBuffers(device, command_pool, 1, &command_buffer);
     }
 
@@ -125,7 +125,7 @@ namespace ulx::vka {
         image_view_create_info.subresourceRange.levelCount = 1;
         image_view_create_info.subresourceRange.baseArrayLayer = 0;
         image_view_create_info.subresourceRange.layerCount = 1;
-        log::uassert_vkrs(vkCreateImageView(device, &image_view_create_info, nullptr, &image_view), 
+        log::uassert_vkresult(vkCreateImageView(device, &image_view_create_info, nullptr, &image_view), 
             "create image view failed");
 
         return image_view;

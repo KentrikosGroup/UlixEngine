@@ -35,7 +35,7 @@ namespace ulx {
                 glyph_str += 0x80 | ((cp >> 6) & 0x3F);
                 glyph_str += 0x80 | (cp & 0x3F);
             }
-            totalw += wfn::logical(fgg::widthof(glyph_str, font));
+            totalw += logical(fgg::widthof(glyph_str, font));
         }
         return totalw;
     }
