@@ -49,8 +49,9 @@ namespace ulx::pds {
         if (!image.exists()) return { {4}, 1, 1 };
         pathstr file = image.str();
 
-        auto raws = image.read_bytes();
-        if (raws.empty()) return { {4}, 1, 1 };
+        auto rrs = image.read<bytes>();
+        if (!rrs) return { {4}, 1, 1 };
+        auto raws = rrs.get<bytes>();
 
         wuffs_base__slice_u8 raw_slice = wuffs_base__make_slice_u8(raws.data(), raws.size());
         i32 fourcc = wuffs_base__magic_number_guess_fourcc(raw_slice, true);

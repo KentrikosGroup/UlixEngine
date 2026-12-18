@@ -1,6 +1,8 @@
 #pragma once
+#define UNICODE
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
+
 #include <windows.h>
 #include <ulix/types.hpp>
 #include <ulix/size.hpp>
@@ -8,15 +10,15 @@
 
 namespace ulx {
     inline static auto init_dpiaware = []() constexpr noexcept -> std::nullptr_t {
-        log::uassert_dword(SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) == true, 
+        log::uassert_dword(SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) == true,
             "failed to set DPI awareness");
         return nullptr;
     }();
-    
+
     inline static const HINSTANCE hinstance = GetModuleHandleW(nullptr);
     inline static const f32 dpi_scale = GetDpiForSystem() / 96.0f;
     inline static const f32 inv_dpi_scale = 96.0f / GetDpiForSystem();
-    
+
     inline static constexpr auto logical(f32 physical_pixels) noexcept -> f32 { return physical_pixels * inv_dpi_scale; }
     inline static constexpr auto physical(f32 logical_pixels) noexcept -> f32 { return logical_pixels * dpi_scale; }
     inline static constexpr auto logical(const size& sz) noexcept -> size { return sz * inv_dpi_scale; }

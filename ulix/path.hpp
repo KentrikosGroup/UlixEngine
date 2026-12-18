@@ -1,6 +1,7 @@
 #pragma once
 #include <ulix/requires.hpp>
-#include <ulix/stablestr.hpp>
+#include <ulix/result.hpp>
+#include <ulix/stackstr.hpp>
 #include <ulix/types.hpp>
 #include <filesystem>
 #include <fstream>
@@ -9,32 +10,51 @@ namespace ulx {
     class path final {
         pathstr m_path;
 
+        public: enum failure {
+            path_doesnt_exists,
+            path_isnot_file,
+            open_file_failed
+        };
+
         public: inline constexpr path() noexcept = default;
 
         public: template<typename t_pathstr>
-                requires ulx::expect<t_pathstr, pathstr>
+            requires ulx::expect<t_pathstr, pathstr>
         inline constexpr path(t_pathstr&& path) noexcept: m_path(std::forward<t_pathstr>(path)) { correct_path(); }
         public: inline constexpr path(std::filesystem::path&& path) noexcept: m_path(std::move(path.string())) { correct_path(); }
         public: inline constexpr path(const std::filesystem::path& path) noexcept: m_path(path.string()) { correct_path(); }
         public: inline constexpr auto operator==(const path& other) const noexcept -> bool = default;
 
-        public: inline constexpr auto read_str() const noexcept -> str {
-            std::ifstream file_handle = std::ifstream(m_path.chars());
-            if (!file_handle.is_open()) return {};
-
-            return ulx::str(std::istreambuf_iterator<char>(file_handle), std::istreambuf_iterator<char>());
+        public: template<typename t_str_or_bytes>
+            requires std::is_same_v<t_str_or_bytes, str> ||
+                     std::is_same_v<t_str_or_bytes, bytes>
+        inline constexpr auto read() const noexcept -> result<t_str_or_bytes, failure> {
+            if constexpr (std::is_same_v<t_str_or_bytes, ulx::str>) return mread<t_str_or_bytes, std::ios::in>     ();
+            else                                                    return mread<t_str_or_bytes, std::ios::binary> ();
         }
 
-        public: inline constexpr auto read_bytes() const noexcept -> bytes {
-            std::ifstream file_handle = std::ifstream(m_path.chars(), std::ios::binary);
-            if (!file_handle.is_open()) return {};
-
-            return bytes(std::istreambuf_iterator<char>(file_handle), std::istreambuf_iterator<char>());
+        private: template<typename t_str_or_bytes, int mode> inline constexpr auto mread() const noexcept -> result<t_str_or_bytes, failure> {
+            if (!exists()) return path_doesnt_exists;
+            if (!is_file()) return path_isnot_file;
+            
+            std::ifstream file = std::ifstream(m_path.chars(), mode);
+            if (!file.is_open()) return open_file_failed;
+            return t_str_or_bytes(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
         }
 
         public: inline constexpr auto exists() const noexcept -> bool { return std::filesystem::exists(m_path.chars()); }
         public: inline constexpr auto suffix() const noexcept -> str { return std::filesystem::path(m_path.chars()).extension().string(); }
         public: inline constexpr auto str() const noexcept -> const pathstr& { return m_path; }
+
+        public: inline static constexpr auto cwd() noexcept -> path {
+            wchar_t wbuf[260]; GetCurrentDirectoryW(260, wbuf);
+            return stackstr(wbuf);
+        }
+
+        public: friend inline constexpr auto operator<<(std::ostream& os, const path& pat) noexcept -> std::ostream& {
+            os << pat.str();
+            return os;
+        }
 
         private: inline constexpr auto withps(const pathstr& subpath) const noexcept -> path {
             const char* cur = m_path.chars();
@@ -59,14 +79,33 @@ namespace ulx {
             return result;
         }
 
-        public: inline constexpr auto write(const ulx::str& content) const noexcept -> void {
-            std::ofstream file_handle(m_path.chars(), std::ios::binary);
-            file_handle.write(content.c_str(), content.length());
+        public: inline constexpr auto write(const ulx::str& content) const noexcept -> result<none, failure> {
+            if (!exists()) return path_doesnt_exists;
+            if (!is_file()) return path_isnot_file;
+            
+            std::ofstream file(m_path.chars());
+            if (!file.is_open()) return open_file_failed;
+            file.write(content.c_str(), content.length());
+            return none();
         }
 
-        public: inline constexpr auto write(const bytes& content) const noexcept -> void {
-            std::ofstream file_handle(m_path.chars(), std::ios::binary);
-            file_handle.write(reinterpret_cast<const char*>(content.data()), content.size());
+        public: inline constexpr auto write(const bytes& content) const noexcept -> result<none, failure> {
+            if (!exists()) return path_doesnt_exists;
+            if (!is_file()) return path_isnot_file;
+            
+            std::ofstream file(m_path.chars(), std::ios::binary);
+            if (!file.is_open()) return open_file_failed;
+            file.write(reinterpret_cast<const char*>(content.data()), content.size());
+            return none();
+        }
+
+        public: inline constexpr auto is_file() const noexcept -> bool {
+            wchar_t wbuf[260]; m_path.wchars(wbuf, 260);
+            DWORD attr = GetFileAttributesW(wbuf);
+            if (attr == INVALID_FILE_ATTRIBUTES) return false;
+            if (attr & FILE_ATTRIBUTE_DIRECTORY) return false;
+            if (attr & FILE_ATTRIBUTE_REPARSE_POINT) return false;
+            return true;
         }
 
         private: inline constexpr auto correct_path() noexcept -> void {

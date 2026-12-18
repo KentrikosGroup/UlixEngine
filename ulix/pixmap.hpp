@@ -1,11 +1,12 @@
 #pragma once
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
+
 #include <ulix/path.hpp>
 #include <ulix/requires.hpp>
 #include <ulix/font.hpp>
 #include <ulix/size.hpp>
-#include <ulix/stablestr.hpp>
+#include <ulix/stackstr.hpp>
 #include <ulix/types.hpp>
 #include <ulix/svg.hpp>
 #include <ulix/__inside_impl/font_glyph_getter.hpp>

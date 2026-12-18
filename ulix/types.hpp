@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -47,7 +48,7 @@ namespace ulx {
     // standard type alias
     using str = std::string;
     using strvw = std::string_view;
-    using wstr = std::wstring;
+    using wstrvw = std::wstring_view;
     template<typename t_any> using vec = std::vector<t_any>;
     template<typename t_any> using set = std::set<t_any>;
     template<typename t_any, ulx::u64 size> using arr = std::array<t_any, size>;
@@ -57,6 +58,7 @@ namespace ulx {
     template<typename t_errany> using unexped = std::unexpected<t_errany>;
     using bytes = ulx::vec<u8>;
     template<typename t_any> using uset = std::unordered_set<t_any>;
+    using null = std::nullptr_t;
 
     // extension type alias
     template<typename t_keyany, typename t_valany> using hashmap = ska::flat_hash_map<t_keyany, t_valany>;

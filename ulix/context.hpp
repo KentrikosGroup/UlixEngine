@@ -1,8 +1,8 @@
 #pragma once
+#define UNICODE
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #define VK_USE_PLATFORM_WIN32_KHR
-#define UNICODE
 
 #include <vulkan/vulkan_core.h>
 #include <ulix/__class_decl/context.hpp>
@@ -16,7 +16,7 @@
 #include <ulix/__builtin_shaders/vertex_shader.inl>
 #include <ulix/__required_libraries/rapidjson/document.h>
 #include <ulix/__required_libraries/rapidjson/prettywriter.h>
-
+#include <ulix/winfunc.hpp>
 
 inline constexpr auto ulx::context::update_push_constant() noexcept -> void {
     m_pushconstant.projection = vm::ortho(
@@ -238,12 +238,12 @@ inline constexpr auto ulx::context::push_elements(
                     cursor_pt.x <= physical(pos.x() + siz.w())           &&
 
                     cursor_pt.y >= physical(pos.y())                     &&
-                    cursor_pt.y <= physical(pos.y() + siz.h()) 
+                    cursor_pt.y <= physical(pos.y() + siz.h())
                 ) {
                     if (elem.get_type() == element::titlebar)
                         m_caption = true;
                 }
-                
+
                 if (event_valid(pressed_event, released_event, hovered_event) &&
                     cursor_pt.x >= physical(pos.x())                     &&
                     cursor_pt.x <= physical(pos.x() + siz.w())           &&
@@ -252,11 +252,11 @@ inline constexpr auto ulx::context::push_elements(
                     cursor_pt.y <= physical(pos.y() + siz.h())
                 ) {
                     if (elem.get_type() == element::closebtn)
-                        MoveWindow(m_snapwin, physical(pos.x()), physical(pos.y()), 
+                        MoveWindow(m_snapwin, physical(pos.x()), physical(pos.y()),
                             physical(siz.w()), physical(siz.h()), TRUE);
                     if (pressed_event.valid())
                         m_caption = false;
-                    
+
                     if (left_mouse_state & 0x8000) {
                         if (pressed_event.valid()) pressed_event(*this, elem);
                     } else if (left_mouse_state & 0x0001) {
@@ -364,7 +364,7 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT msg, WPARAM wp
                 hinstance, NULL);
             log::uassert_dword(ctx->m_snapwin != nullptr, "create snap tragger window failed");
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(ctx));
-            
+
             break;
         } case WM_DESTROY: {
             PostQuitMessage(0);
@@ -382,8 +382,8 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT msg, WPARAM wp
             int frame = GetSystemMetrics(SM_CYFRAME);
             POINT cursor_position_global = cursor_position;
             ScreenToClient(hwnd, &cursor_position_global);
-            
-            if (cursor_position.y >= window_rect.top - frame && 
+
+            if (cursor_position.y >= window_rect.top - frame &&
                 cursor_position.y < window_rect.top + frame)    // top edge
                 return HTTOP;
             if (ctx->m_caption)                                 // caption
@@ -442,9 +442,9 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT msg, WPARAM wp
             } SetCursor(LoadCursorW(nullptr, cursor));
 
             return true;
-        } 
+        }
     }
-    
+
     return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
@@ -462,47 +462,39 @@ inline constexpr auto ulx::context::debug_callback(VkDebugUtilsMessageSeverityFl
 }
 
 inline constexpr auto ulx::context::create_window(const wininfo& window_info, const appinfo& app_info) noexcept -> void {
-    stablestr<> window_title = window_info.get_title();
-    stablestr<> window_class_name = window_title.copy() + "_WindowClass";
-    wstr window_wide_class_name = wstr(window_class_name.begin(), window_class_name.end());
-    wstr window_wide_title = wstr(window_title.begin(), window_title.end());
-    path icon_file_path = app_info.get_iconfile();
-    pathstr icon_file_path_str = icon_file_path.str();
-    wstr window_wide_icon = wstr(icon_file_path_str.begin(), icon_file_path_str.end());
+    auto title = window_info.get_title();
+    auto clsname = title.copy() + "_WindowClass";
+    auto iconpat = app_info.get_iconfile();
+    auto icon = iconpat.str();
 
-    ulx::size window_size = window_info.get_size();
-    point window_pos = window_info.get_pos();
+    wchar_t wtitle[64];   title.wchars(wtitle, 64);
+    wchar_t wclsname[64]; clsname.wchars(wclsname, 64);
+    wchar_t wicon[64];    icon.wchars(wicon, 64);
+
+    auto size = window_info.get_size();
+    auto pos = window_info.get_pos();
 
     m_mainwin_minsize = window_info.get_minsize();
     m_mainwin_maxsize = window_info.get_maxsize();
-    if (window_size.w() < m_mainwin_minsize.w()) window_size = {m_mainwin_minsize.w(), window_size.h()};
-    if (window_size.h() < m_mainwin_minsize.h()) window_size = {window_size.w(), m_mainwin_minsize.h()};
-    if (window_size.w() > m_mainwin_maxsize.w()) window_size = {m_mainwin_maxsize.w(), window_size.h()};
-    if (window_size.h() > m_mainwin_maxsize.h()) window_size = {window_size.w(), m_mainwin_maxsize.h()};
-    m_mainwin_minsize = {physical(m_mainwin_minsize.w()), physical(m_mainwin_minsize.h())};
-    m_mainwin_maxsize = {physical(m_mainwin_maxsize.w()), physical(m_mainwin_maxsize.h())};
+    if (size.w() < m_mainwin_minsize.w()) size = {m_mainwin_minsize.w(), size.h()};
+    if (size.h() < m_mainwin_minsize.h()) size = {size.w(), m_mainwin_minsize.h()};
+    if (size.w() > m_mainwin_maxsize.w()) size = {m_mainwin_maxsize.w(), size.h()};
+    if (size.h() > m_mainwin_maxsize.h()) size = {size.w(), m_mainwin_maxsize.h()};
+    m_mainwin_minsize = physical(m_mainwin_minsize);
+    m_mainwin_maxsize = physical(m_mainwin_maxsize);
 
 
-    u32 physical_window_width = physical(window_size.w());
-    u32 physical_window_height = physical(window_size.h());
-    i32 physical_window_x = physical(window_pos.x());
-    i32 physical_window_y = physical(window_pos.y());
+    u32 pwidth = physical(size.w());
+    u32 pheight = physical(size.h());
+    i32 px = physical(pos.x());
+    i32 py = physical(pos.y());
 
     DWORD window_style = WS_OVERLAPPED | WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+    if (window_info.get_attrs() & titledattr) m_mainwin_titled = true;
+    else if (!(window_info.get_attrs() & borderedattr)) { window_style &= ~WS_BORDER; m_mainwin_resizable = false; }
 
-    if (window_info.get_attrs() & titledattr) {
-        m_mainwin_titled = true;
-    } else if (!(window_info.get_attrs() & borderedattr)) {
-        window_style &= ~WS_BORDER;
-        m_mainwin_resizable = false;
-    }
-
-    if (window_info.get_attrs() & resizableattr) {
-        m_mainwin_resizable = true;
-    } else {
-        window_style &= ~WS_THICKFRAME;
-        window_style &= ~WS_MAXIMIZEBOX;
-    }
+    if (window_info.get_attrs() & resizableattr) m_mainwin_resizable = true;
+    else { window_style &= ~WS_THICKFRAME; window_style &= ~WS_MAXIMIZEBOX; }
 
     WNDCLASSEXW main_window_class{};
     main_window_class.cbSize = sizeof(WNDCLASSEXW);
@@ -510,17 +502,17 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
     main_window_class.lpfnWndProc = win32_process;
     main_window_class.hInstance = hinstance;
     main_window_class.hCursor = LoadCursorW(NULL, IDC_ARROW);
-    main_window_class.lpszClassName = window_wide_class_name.c_str();
-    if (icon_file_path.exists()) {
-        HICON icon = reinterpret_cast<HICON>(LoadImageW(
-            NULL, window_wide_icon.c_str(), IMAGE_ICON, 0, 0, LR_LOADFROMFILE ));
-        main_window_class.hIcon = icon;
-        main_window_class.hIconSm = icon;
+    main_window_class.lpszClassName = wclsname;
+    if (iconpat.exists()) {
+        HICON hicon = reinterpret_cast<HICON>(LoadImageW(
+            NULL, wicon, IMAGE_ICON, 0, 0, LR_LOADFROMFILE ));
+        main_window_class.hIcon = hicon;
+        main_window_class.hIconSm = hicon;
     } log::uassert_dword(RegisterClassExW(&main_window_class) != 0, "register main window class failed");
 
     m_mainwin = CreateWindowExW(
-        0, window_wide_class_name.c_str(), window_wide_title.c_str(),
-        window_style, physical_window_x, physical_window_y, physical_window_width, physical_window_height,
+        0, wclsname, wtitle,
+        window_style, px, py, pwidth, pheight,
         NULL, NULL, hinstance, this);
     log::uassert_dword(m_mainwin != nullptr, "create main window failed");
 
@@ -557,7 +549,7 @@ inline constexpr auto ulx::context::exec() noexcept -> int {
     MSG msg{}; while (true) {
         render_frame();
         Sleep(1);
-        
+
         if (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) return msg.wParam;
             TranslateMessage(&msg);
@@ -1108,7 +1100,7 @@ inline constexpr auto ulx::context::resize_swapchain() noexcept -> void {
     m_shared_memory = VK_NULL_HANDLE;
     vkDestroyFramebuffer(m_device, m_shared_framebuffer, nullptr);
     m_shared_framebuffer = VK_NULL_HANDLE;
-    
+
     log::uassert_hresult(m_swapchain->ResizeBuffers(0, m_mainwin_width, m_mainwin_height, DXGI_FORMAT_UNKNOWN, 0),
         "resize swapchain buffers failed");
 
@@ -1465,13 +1457,13 @@ inline constexpr auto ulx::context::create_swapchain() noexcept -> void {
     swapchain_create_info.Flags              = 0;
     log::uassert_hresult(factory->CreateSwapChainForComposition(m_ddevice, &swapchain_create_info, nullptr, &m_swapchain),
         "create swapchain failed");
-    
+
     auto dcomp_dll = LoadLibraryW(L"dcomp.dll");
     using t_DCompositionCreateDevice = HRESULT (*)(IDXGIDevice*, const IID&, void**);
     auto DCompositionCreateDevice = reinterpret_cast<t_DCompositionCreateDevice>(GetProcAddress(dcomp_dll, "DCompositionCreateDevice"));
     log::uassert(DCompositionCreateDevice != nullptr, "get DCompositionCreateDevice function failed");
-    
-    log::uassert_hresult(DCompositionCreateDevice(dxgi_device.Get(), __uuidof(IDCompositionDevice), reinterpret_cast<void**>(&m_dcomp_device)), 
+
+    log::uassert_hresult(DCompositionCreateDevice(dxgi_device.Get(), __uuidof(IDCompositionDevice), reinterpret_cast<void**>(&m_dcomp_device)),
         "create dcomp device failed");
     log::uassert_hresult(m_dcomp_device->CreateTargetForHwnd(m_mainwin, TRUE, &m_dcomp_target), "create dcomp target failed");
     log::uassert_hresult(m_dcomp_device->CreateVisual(&m_dcomp_visual), "create dcomp visual failed");

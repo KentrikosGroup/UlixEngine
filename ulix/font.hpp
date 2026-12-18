@@ -1,14 +1,14 @@
 #pragma once
 #include <ulix/path.hpp>
 #include <ulix/types.hpp>
-#include <ulix/stablestr.hpp>
+#include <ulix/stackstr.hpp>
 #include <ulix/requires.hpp>
 #include <ulix/autohasher.hpp>
 
 namespace ulx {
     class font final {
         path m_path;
-        f32 m_size;
+        f32  m_size;
 
         public: template<typename t_path = path>
             requires ulx::expect<t_path, path>

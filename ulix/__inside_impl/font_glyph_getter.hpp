@@ -3,7 +3,7 @@
 #include <ulix/font.hpp>
 #include <ulix/pack.hpp>
 #include <ulix/path.hpp>
-#include <ulix/stablestr.hpp>
+#include <ulix/stackstr.hpp>
 #include <ulix/winfunc.hpp>
 #include <ulix/guard.hpp>
 #include <ulix/__inside_impl/log_utils.hpp>
@@ -42,12 +42,13 @@ namespace ulx::fgg {
             auto it = font_cache.find(font);
             if (it != font_cache.end()) return it->second;
 
-            path fontpath = get_path(font);
-            bytes raw = fontpath.read_bytes();
-            if (raw.empty()) return empty;
+            auto fontpath = get_path(font);
+            auto rrs = fontpath.read<bytes>();
+            if (!rrs) return empty;
+            auto raws = rrs.get<bytes>();
 
             FT_Face ftface = nullptr;
-            if (FT_New_Memory_Face(ft_library, raw.data(), FT_Long(raw.size()), 0, &ftface) != 0)
+            if (FT_New_Memory_Face(ft_library, raws.data(), FT_Long(raws.size()), 0, &ftface) != 0)
                 return empty;
 
             if (FT_Set_Char_Size(ftface, 0, FT_F26Dot6(font.get_size() * 64.0f), 0, 0) != 0) {
@@ -60,7 +61,7 @@ namespace ulx::fgg {
             hb_ft_font_set_funcs(hbface);
 
             face_entry entry;
-            entry.data = std::move(raw);
+            entry.data = std::move(raws);
             entry.ftface = ftface;
             entry.hbface = hbface;
             return font_cache.emplace(font, std::move(entry)).first->second;

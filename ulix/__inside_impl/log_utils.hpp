@@ -1,15 +1,17 @@
 #pragma once
+#define UNICODE
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
+
 #include <comdef.h>
 #include <windows.h>
 #include <vulkan/vulkan.h>
 #include <ulix/types.hpp>
-#include <ulix/stablestr.hpp>
+#include <ulix/stackstr.hpp>
 #include <ulix/rtprints.hpp>
 
 namespace ulx::log {
-    inline static constexpr auto strvkrs(VkResult rs) noexcept -> strvw {
+    inline static constexpr auto str_vkresult(VkResult rs) noexcept -> strvw {
         switch (rs) {
             case VK_ERROR_NOT_PERMITTED: return "VK_ERROR_NOT_PERMITTED";
             case VK_SUCCESS: return "VK_SUCCESS";
@@ -65,19 +67,13 @@ namespace ulx::log {
         }
     }
 
-    inline static constexpr auto strhrs(HRESULT rs) noexcept -> strvw {
+    inline static constexpr auto str_hresult(HRESULT rs) noexcept -> stackstr<> {
         auto err = _com_error(rs);
         auto bstr = _bstr_t(err.ErrorMessage());
-
-        static thread_local char buf[512];
-        int len = WideCharToMultiByte(CP_UTF8, 0, static_cast<LPCWCH>(bstr), -1,
-            buf, sizeof(buf), nullptr, nullptr);
-        
-        if (len > 0) return {buf, u64(len) - 1};
-        return {};
+        return static_cast<LPCWCH>(bstr);
     }
 
-    inline static constexpr auto strwe(DWORD rs) noexcept -> strvw {
+    inline static constexpr auto str_dword(DWORD rs) noexcept -> stackstr<> {
         static thread_local char buf[256];
         DWORD len = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
             nullptr, rs, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), buf, sizeof(buf), nullptr);
@@ -86,7 +82,7 @@ namespace ulx::log {
         while (len > 0 && (buf[len-1] == '\r' || buf[len-1] == '\n'))
             --len;
         buf[len] = '\0';
-        return {buf, len};
+        return buf;
     }
 }
 
@@ -94,7 +90,7 @@ namespace ulx::log {
     namespace ulx::log {
         template<typename... t_args>
         [[noreturn]] inline static constexpr auto uerror(strvw fmt, const t_args&... args) noexcept -> void {
-            rtprintln("ulix error: {}", rtformats(fmt, args...));
+            println("ulix error: {}", formats(fmt, args...));
             ExitProcess(-1);
         }
     
@@ -105,26 +101,26 @@ namespace ulx::log {
     
         template<typename... t_args>
         inline static constexpr auto uwarn(strvw fmt, t_args&&... args) noexcept -> void {
-            rtprintln("ulix warning: {}", rtformats(fmt, args...));
+            println("ulix warning: {}", formats(fmt, args...));
         }
 
         template<typename... t_args>
         inline static constexpr auto uassert_vkresult(VkResult rs, strvw fmt, t_args&&... args) noexcept -> void {
             if (rs != VK_SUCCESS)
-                uerror("{}, error code: {} ({})", rtformats(fmt, args...), rs, strvkrs(rs));
+                uerror("{}, error code: {} ({})", formats(fmt, args...), rs, str_vkresult(rs));
         }
 
         template<typename... t_args>
         inline static constexpr auto uassert_hresult(HRESULT rs, strvw fmt, t_args&&... args) noexcept -> void {
             if (FAILED(rs))
-                uerror("{}, error code: {} ({})", rtformats(fmt, args...), rs, strhrs(rs));
+                uerror("{}, error code: {} ({})", formats(fmt, args...), rs, str_hresult(rs));
         }
 
         template<typename... t_args>
         inline static constexpr auto uassert_dword(bool condition, strvw fmt, t_args&&... args) noexcept -> void {
             if (!condition) {
                 DWORD err = GetLastError();
-                uerror("{}, error code: {} ({})", rtformats(fmt, args...), err, strwe(err));
+                uerror("{}, error code: {} ({})", formats(fmt, args...), err, str_dword(err));
             }
         }
     }

@@ -8,7 +8,7 @@ namespace ulx {
         using invoker_fn = t_result(*)(void*, t_args...);
         using destroyer_fn = void(*)(void*);
         using copier_fn = void(*)(void*, const void*);
-        
+
         alignas(std::max_align_t) mutable unsigned char buffer[max_size];
         invoker_fn invoker = nullptr;
         destroyer_fn destroyer = nullptr;
@@ -20,9 +20,9 @@ namespace ulx {
             requires (!std::is_same_v<std::decay_t<t_fn>, callback>)
         inline constexpr callback(t_fn&& f) noexcept {
             using decayed = std::decay_t<t_fn>;
-            static_assert(sizeof(decayed) <= max_size, 
+            static_assert(sizeof(decayed) <= max_size,
                 "the size of the function is greater than maximum size");
-            
+
             new (&buffer) decayed(std::forward<t_fn>(f));
             invoker = [](void* buf, t_args... args) -> t_result { return (*static_cast<decayed*>(buf))(std::forward<t_args>(args)...); };
             destroyer = [](void* buf) { static_cast<decayed*>(buf)->~decayed(); };
@@ -66,7 +66,7 @@ namespace ulx {
                 other.copier = nullptr;
             }
         }
-        
+
         public: inline constexpr callback& operator=(callback&& other) noexcept {
             if (this != &other) {
                 if (destroyer) destroyer(buffer);

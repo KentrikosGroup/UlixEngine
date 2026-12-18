@@ -174,7 +174,7 @@ namespace ulx {
             vec<VkWriteDescriptorSet>  m_descset_writes;
 
             path                       m_cache_path;
-            stablestr<>                m_appid;
+            stackstr<>                m_appid;
             bool                       m_texture_pushtag = true;
             u32                        m_current_frame = 0, m_caption = false;
 
