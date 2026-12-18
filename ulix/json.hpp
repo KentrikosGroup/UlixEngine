@@ -94,11 +94,8 @@ namespace ulx {
 
         public: inline constexpr json() noexcept = default;
         public: inline static auto from_data(const str& data) noexcept -> result<json, failure> {
-            ulx::println("b");
             json ins;
-            ulx::println("c");
             ins.m_doc->Parse(data.c_str(), data.size());
-            ulx::println("d");
             if (ins.m_doc->HasParseError()) return json_parse_failed;
             return std::move(ins);
         }
