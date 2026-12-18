@@ -3,7 +3,6 @@
 #include <ulix/result.hpp>
 #include <ulix/stackstr.hpp>
 #include <ulix/types.hpp>
-#include <filesystem>
 #include <fstream>
 
 namespace ulx {
@@ -21,8 +20,6 @@ namespace ulx {
         public: template<typename t_pathstr>
             requires ulx::expect<t_pathstr, pathstr>
         inline constexpr path(t_pathstr&& path) noexcept: m_path(std::forward<t_pathstr>(path)) { correct_path(); }
-        public: inline constexpr path(std::filesystem::path&& path) noexcept: m_path(std::move(path.string())) { correct_path(); }
-        public: inline constexpr path(const std::filesystem::path& path) noexcept: m_path(path.string()) { correct_path(); }
         public: inline constexpr auto operator==(const path& other) const noexcept -> bool = default;
 
         public: template<typename t_str_or_bytes>
@@ -42,8 +39,67 @@ namespace ulx {
             return t_str_or_bytes(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
         }
 
-        public: inline constexpr auto exists() const noexcept -> bool { return std::filesystem::exists(m_path.chars()); }
-        public: inline constexpr auto suffix() const noexcept -> str { return std::filesystem::path(m_path.chars()).extension().string(); }
+        public: inline constexpr auto exists() const noexcept -> bool { 
+            wchar_t wbuf[260]; m_path.wchars(wbuf, 260);
+            return GetFileAttributesW(wbuf) != INVALID_FILE_ATTRIBUTES; 
+        }
+        public: inline constexpr auto suffix() const noexcept -> pathstr { 
+            const char* dot = nullptr;
+            const char* last_sep = nullptr;
+            for (const char* c = m_path.begin(); *c; ++c) {
+                if (*c == '.') dot = c;
+                else if (*c == '/' || *c == '\\') { last_sep = c; dot = nullptr; }
+            }
+            if (!dot || (last_sep && dot == last_sep + 1)) return nullptr;
+            return dot;
+        }
+        public: inline constexpr auto rep_suffix(const pathstr& suf) const noexcept -> path {
+            const char* cur = m_path.chars();
+            if (!cur || *cur == '\0') return *this;
+        
+            const char* dot = nullptr;
+            const char* last_sep = nullptr;
+            for (const char* c = cur; *c; ++c) {
+                if (*c == '.') dot = c;
+                else if (*c == '/' || *c == '\\') { last_sep = c; dot = nullptr; }
+            }
+            bool has_sfx = dot && dot != cur && !(last_sep && dot == last_sep + 1);
+            u64 base_len = has_sfx ? static_cast<u64>(dot - cur) : strlen(cur);
+        
+            char buf[260];
+            if (base_len >= sizeof(buf)) base_len = sizeof(buf) - 1;
+            memcpy(buf, cur, base_len);
+            buf[base_len] = '\0';
+        
+            const char* s = suf.chars();
+            if (s && *s) {
+                u64 sl = strlen(s);
+                if (base_len + sl < sizeof(buf)) memcpy(buf + base_len, s, sl + 1);
+            }
+        
+            return path(pathstr(buf));
+        }
+        public: inline constexpr auto stem() const noexcept -> pathstr {
+            const char* cur = m_path.chars();
+            if (!cur || *cur == '\0') return nullptr;
+        
+            const char* name = cur;
+            for (const char* c = cur; *c; ++c)
+                if (*c == '/' || *c == '\\') name = c + 1;
+        
+            const char* dot = nullptr;
+            for (const char* c = name; *c; ++c)
+                if (*c == '.') dot = c;
+        
+            size_t len = (dot && dot != name) ? static_cast<size_t>(dot - name) : strlen(name);
+        
+            char buf[260];
+            if (len >= sizeof(buf)) len = sizeof(buf) - 1;
+            memcpy(buf, name, len);
+            buf[len] = '\0';
+        
+            return pathstr(buf);
+        }
         public: inline constexpr auto str() const noexcept -> const pathstr& { return m_path; }
 
         public: inline static constexpr auto cwd() noexcept -> path {
