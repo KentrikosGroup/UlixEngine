@@ -7,7 +7,7 @@
 
 namespace ulx {
     class scene final {
-        vec<element> m_elements;
+        dynarr<element> m_elements;
         color        m_back_color;
         u8           m_align   = aligndef;
         u32          m_pad     = 0;
@@ -18,7 +18,7 @@ namespace ulx {
         public: template<typename t_element>
             requires ulx::expect<t_element, element>
         inline constexpr auto child(t_element&& element) noexcept -> scene& {
-            m_elements.push_back(std::forward<t_element>(element));
+            m_elements.add(std::forward<t_element>(element));
             return *this;
         }
 
@@ -49,7 +49,7 @@ namespace ulx {
             return *this;
         }
 
-        public: inline constexpr auto get_elements() -> vec<element>& { return m_elements; }
+        public: inline constexpr auto get_elements() -> dynarr<element>& { return m_elements; }
         public: inline constexpr auto get_back_color() const -> const color& { return m_back_color; }
         public: inline constexpr auto get_align() const -> u8 { return m_align; }
         public: inline constexpr auto get_pad() const -> u32 { return m_pad; }

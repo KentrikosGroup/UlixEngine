@@ -1,5 +1,6 @@
 #pragma once
 #include <ulix/types.hpp>
+#include <ulix/stackarr.hpp>
 
 namespace ulx::vm {
     struct vec2 final {
@@ -15,7 +16,7 @@ namespace ulx::vm {
     };
     
     struct mat4 final {
-        arr<float, 16> data;
+        stackarr<float, 16> data;
     
         inline constexpr auto operator[](size_t i) noexcept -> float& { return data[i]; }
         inline constexpr auto operator[](size_t i) const noexcept -> const float& { return data[i]; }

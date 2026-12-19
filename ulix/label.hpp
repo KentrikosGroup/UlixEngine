@@ -13,18 +13,11 @@ namespace ulx {
             size(widthof(txt, font), metrics.h());
 
             for (u64 i = 0; i < txt.size();) {
-                u32 cp = fgg::decode_utf8(txt, i);
-                u8char glyph_str;
-
-                if (cp < 0x80) {
-                    glyph_str += cp;
-                } else if (cp < 0x800) {
-                    glyph_str += 0xC0 | (cp >> 6);
-                    glyph_str += 0x80 | (cp & 0x3F);
-                } else {
-                    glyph_str += 0xE0 | (cp >> 12);
-                    glyph_str += 0x80 | ((cp >> 6) & 0x3F);
-                    glyph_str += 0x80 | (cp & 0x3F);
+                u64 start = i;
+                fgg::decode_utf8(txt, i);
+                u8char glyph_str = txt[start];
+                for (u64 j = 0; j <= i - start; j++) {
+                    glyph_str += txt[start + j + 1];
                 }
 
                 auto c = element(glyph_str.chars())

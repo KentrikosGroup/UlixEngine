@@ -7,10 +7,10 @@ namespace ulx::ats {
     using uv = pack<point, size>;
     using idx = pack<u64, uv>;
 
-    inline static constexpr auto push_pixmap(vec<pixmap>& pixmaps, u32& current, u32& current_x, u32& current_y, u32& max_height, pixmap& pm) noexcept -> idx {
+    inline static constexpr auto push_pixmap(dynarr<pixmap>& pixmaps, u32& current, u32& current_x, u32& current_y, u32& max_height, pixmap& pm) noexcept -> idx {
         if (pm.w() > 256 || pm.h() > 256) {
-            pixmaps.push_back(pm);
-            return {pixmaps.size()-1, {{0, 0}, {1, 1}}};
+            pixmaps.add(pm);
+            return {pixmaps.len()-1, {{0, 0}, {1, 1}}};
         }
 
         pixmap& current_pixmap = pixmaps[current];
@@ -24,8 +24,8 @@ namespace ulx::ats {
             max_height = 0;
         } if (current_y + padded_h > current_pixmap.h()) {
             current_x = current_y = max_height = 0;
-            pixmaps.push_back(pixmap(2048, 2048));
-            current = pixmaps.size()-1;
+            pixmaps.add(pixmap(2048, 2048));
+            current = pixmaps.len()-1;
             return push_pixmap(pixmaps, current, current_x, current_y, max_height, pm);
         }
 

@@ -4,6 +4,7 @@
 #include <ulix/easing.hpp>
 #include <ulix/element.hpp>
 #include <ulix/types.hpp>
+#include <ulix/chrono.hpp>
 
 #define ulx_lambda_hovered (ulx::context& ctx, ulx::element& slf)
 #define ulx_lambda_released (ulx::context& ctx, ulx::element& slf)
@@ -48,7 +49,7 @@ namespace ulx {
         public: inline constexpr operator t_float() { return m_current; }
             
         private: inline constexpr auto get_time() noexcept -> u64 {
-            return ms_cast(steady::now().time_since_epoch()).count();
+            return duration::now().ms();
         }
     };
     

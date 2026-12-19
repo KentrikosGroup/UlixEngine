@@ -4,6 +4,7 @@
 #include <ulix/pack.hpp>
 #include <ulix/path.hpp>
 #include <ulix/stackstr.hpp>
+#include <ulix/dynarr.hpp>
 #include <ulix/winfunc.hpp>
 #include <ulix/guard.hpp>
 #include <ulix/__inside_impl/log_utils.hpp>
@@ -48,7 +49,7 @@ namespace ulx::fgg {
             auto raws = rrs.get<bytes>();
 
             FT_Face ftface = nullptr;
-            if (FT_New_Memory_Face(ft_library, raws.data(), FT_Long(raws.size()), 0, &ftface) != 0)
+            if (FT_New_Memory_Face(ft_library, raws.data(), FT_Long(raws.len()), 0, &ftface) != 0)
                 return empty;
 
             if (FT_Set_Char_Size(ftface, 0, FT_F26Dot6(font.get_size() * 64.0f), 0, 0) != 0) {
@@ -112,7 +113,7 @@ namespace ulx::fgg {
         return std::move(shape);
     }
 
-    inline static auto layout_char(const u8char& chr, const font& font) noexcept -> pack<vec<u8>, u32, u32> {
+    inline static auto layout_char(const u8char& chr, const font& font) noexcept -> pack<dynarr<u8>, u32, u32> {
         ulx::font newft = font.make(physical(font.get_size()));
         face_entry& entry = load_entry(newft);
         if (!entry.ftface) return { {4}, 1, 1 };
@@ -137,7 +138,7 @@ namespace ulx::fgg {
         u32 box_w = u32(std::ceil(std::max(advance, bmp_left + f32(pix_w))));
         u32 box_hu = u32(std::ceil(box_h));
 
-        vec<u8> pixels(size_t(box_w) * box_hu * 4, 0);
+        dynarr<u8> pixels(u64(box_w) * box_hu * 4, 0);
         i32 bx0 = i32(std::floor(bmp_left));
         i32 by0 = i32(std::floor(glyph_y));
 

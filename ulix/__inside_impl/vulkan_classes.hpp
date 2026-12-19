@@ -21,8 +21,8 @@ namespace ulx::vkc {
 
     struct swapchain_support_details final {
         VkSurfaceCapabilitiesKHR surface_capabilities;
-        vec<VkSurfaceFormatKHR> surface_formats;
-        vec<VkPresentModeKHR> present_modes;
+        dynarr<VkSurfaceFormatKHR> surface_formats;
+        dynarr<VkPresentModeKHR> present_modes;
 
         inline constexpr swapchain_support_details() noexcept = default;
         inline constexpr swapchain_support_details(VkPhysicalDevice device, VkSurfaceKHR window_surface) noexcept {
@@ -65,7 +65,7 @@ namespace ulx::vkc {
 
             u32 queue_family_count = 0;
             vkGetPhysicalDeviceQueueFamilyProperties(device, &queue_family_count, VK_NULL_HANDLE);
-            vec<VkQueueFamilyProperties> queue_family_properties_list = vec<VkQueueFamilyProperties>(queue_family_count);
+            dynarr<VkQueueFamilyProperties> queue_family_properties_list = dynarr<VkQueueFamilyProperties>(queue_family_count);
             vkGetPhysicalDeviceQueueFamilyProperties(device, &queue_family_count, queue_family_properties_list.data());
 
             for (u64 i = 0; i < queue_family_count; i++) {
@@ -110,7 +110,7 @@ namespace ulx::vkc {
         inline constexpr auto check_extension_support(VkPhysicalDevice device) noexcept -> bool {
             u32 extension_count = 0;
             vkEnumerateDeviceExtensionProperties(device, VK_NULL_HANDLE, &extension_count, VK_NULL_HANDLE);
-            vec<VkExtensionProperties> available_extensions = vec<VkExtensionProperties>(extension_count);
+            dynarr<VkExtensionProperties> available_extensions = dynarr<VkExtensionProperties>(extension_count);
             vkEnumerateDeviceExtensionProperties(device, VK_NULL_HANDLE, &extension_count, available_extensions.data());
 
             for (const auto& extension : available_extensions) {

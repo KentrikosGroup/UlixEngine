@@ -2,6 +2,7 @@
 #include <ulix/requires.hpp>
 #include <ulix/result.hpp>
 #include <ulix/stackstr.hpp>
+#include <ulix/dynarr.hpp>
 #include <ulix/types.hpp>
 #include <fstream>
 
@@ -26,24 +27,19 @@ namespace ulx {
             requires std::is_same_v<t_str_or_bytes, str> ||
                      std::is_same_v<t_str_or_bytes, bytes>
         inline constexpr auto read() const noexcept -> result<t_str_or_bytes, failure> {
-            if constexpr (std::is_same_v<t_str_or_bytes, ulx::str>) return mread<t_str_or_bytes, std::ios::in>     ();
-            else                                                    return mread<t_str_or_bytes, std::ios::binary> ();
-        }
-
-        private: template<typename t_str_or_bytes, int mode> inline constexpr auto mread() const noexcept -> result<t_str_or_bytes, failure> {
             if (!exists()) return path_doesnt_exists;
             if (!is_file()) return path_isnot_file;
-            
-            std::ifstream file = std::ifstream(m_path.chars(), mode);
+
+            std::ifstream file = std::ifstream(m_path.chars(), std::ios::in | std::ios::binary);
             if (!file.is_open()) return open_file_failed;
             return t_str_or_bytes(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
         }
 
-        public: inline constexpr auto exists() const noexcept -> bool { 
+        public: inline constexpr auto exists() const noexcept -> bool {
             wchar_t wbuf[260]; m_path.wchars(wbuf, 260);
-            return GetFileAttributesW(wbuf) != INVALID_FILE_ATTRIBUTES; 
+            return GetFileAttributesW(wbuf) != INVALID_FILE_ATTRIBUTES;
         }
-        public: inline constexpr auto suffix() const noexcept -> pathstr { 
+        public: inline constexpr auto suffix() const noexcept -> pathstr {
             const char* dot = nullptr;
             const char* last_sep = nullptr;
             for (const char* c = m_path.begin(); *c; ++c) {
@@ -56,7 +52,7 @@ namespace ulx {
         public: inline constexpr auto rep_suffix(const pathstr& suf) const noexcept -> path {
             const char* cur = m_path.chars();
             if (!cur || *cur == '\0') return *this;
-        
+
             const char* dot = nullptr;
             const char* last_sep = nullptr;
             for (const char* c = cur; *c; ++c) {
@@ -65,46 +61,46 @@ namespace ulx {
             }
             bool has_sfx = dot && dot != cur && !(last_sep && dot == last_sep + 1);
             u64 base_len = has_sfx ? static_cast<u64>(dot - cur) : strlen(cur);
-        
+
             char buf[260];
             if (base_len >= sizeof(buf)) base_len = sizeof(buf) - 1;
             memcpy(buf, cur, base_len);
             buf[base_len] = '\0';
-        
+
             const char* s = suf.chars();
             if (s && *s) {
                 u64 sl = strlen(s);
                 if (base_len + sl < sizeof(buf)) memcpy(buf + base_len, s, sl + 1);
             }
-        
+
             return path(pathstr(buf));
         }
         public: inline constexpr auto stem() const noexcept -> pathstr {
             const char* cur = m_path.chars();
             if (!cur || *cur == '\0') return nullptr;
-        
+
             const char* name = cur;
             for (const char* c = cur; *c; ++c)
                 if (*c == '/' || *c == '\\') name = c + 1;
-        
+
             const char* dot = nullptr;
             for (const char* c = name; *c; ++c)
                 if (*c == '.') dot = c;
-        
+
             size_t len = (dot && dot != name) ? static_cast<size_t>(dot - name) : strlen(name);
-        
+
             char buf[260];
             if (len >= sizeof(buf)) len = sizeof(buf) - 1;
             memcpy(buf, name, len);
             buf[len] = '\0';
-        
+
             return pathstr(buf);
         }
         public: inline constexpr auto str() const noexcept -> const pathstr& { return m_path; }
 
         public: inline static constexpr auto cwd() noexcept -> path {
             wchar_t wbuf[260]; GetCurrentDirectoryW(260, wbuf);
-            return stackstr(wbuf);
+            return pathstr(wbuf);
         }
 
         public: friend inline constexpr auto operator<<(std::ostream& os, const path& pat) noexcept -> std::ostream& {
@@ -128,6 +124,23 @@ namespace ulx {
             return path(result_str);
         }
 
+        public: inline constexpr auto create_dir() const noexcept -> bool {
+            if (m_path.len() == 0) return false;
+
+            wchar_t wbuf[260];
+            m_path.wchars(wbuf, 260);
+
+            DWORD attr = GetFileAttributesW(wbuf);
+            if (attr != INVALID_FILE_ATTRIBUTES)
+                return (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+
+            path parent_path = parent();
+            if (parent_path.str().len() > 0 && !parent_path.create_dir())
+                return false;
+
+            return CreateDirectoryW(wbuf, nullptr) != 0;
+        }
+
         public: template<typename... Args>
         inline constexpr auto with(Args&&... args) const noexcept -> path {
             path result = *this;
@@ -138,7 +151,7 @@ namespace ulx {
         public: inline constexpr auto write(const ulx::str& content) const noexcept -> result<none, failure> {
             if (!exists()) return path_doesnt_exists;
             if (!is_file()) return path_isnot_file;
-            
+
             std::ofstream file(m_path.chars());
             if (!file.is_open()) return open_file_failed;
             file.write(content.c_str(), content.length());
@@ -148,10 +161,10 @@ namespace ulx {
         public: inline constexpr auto write(const bytes& content) const noexcept -> result<none, failure> {
             if (!exists()) return path_doesnt_exists;
             if (!is_file()) return path_isnot_file;
-            
+
             std::ofstream file(m_path.chars(), std::ios::binary);
             if (!file.is_open()) return open_file_failed;
-            file.write(reinterpret_cast<const char*>(content.data()), content.size());
+            file.write(reinterpret_cast<const char*>(content.data()), content.len());
             return none();
         }
 

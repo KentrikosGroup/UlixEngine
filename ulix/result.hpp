@@ -13,7 +13,7 @@ namespace ulx {
         inline constexpr result(t_sucany_or_falany&& x) noexcept: 
             storage(std::forward<t_sucany_or_falany>(x)) {}
 
-        public: inline constexpr operator bool() noexcept { 
+        public: inline constexpr operator bool() const noexcept { 
             bool is_suc = false;
             std::visit([&](auto&& arg) constexpr noexcept {
                 using t_current = std::decay_t<decltype(arg)>;

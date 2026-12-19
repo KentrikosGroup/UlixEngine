@@ -19,7 +19,7 @@ namespace ulx {
     inline static constexpr auto print(strvw fmt, const t_args&... args) noexcept -> void {
         u64 argi = 0;
         
-        for (u64 i = 0; i < fmt.length(); i++) {
+        for (u64 i = 0; i < fmt.len(); i++) {
             if (fmt[i] == '{' && fmt[i+1] == '}') {
                 printarg(argi++, args...);
                 i += 2;
@@ -44,10 +44,10 @@ namespace ulx {
         u64 argi = 0;
 
         stackstream<c_size> ss;
-        for (u64 i = 0; i < fmt.length(); i++) {
+        for (u64 i = 0; i < fmt.len(); i++) {
             if (fmt[i] == '{' && fmt[i+1] == '}') {
                 formatarg(ss, argi++, args...);
-                i += 2;
+                i += 1;
                 continue;
             }
             ss << fmt[i];
@@ -71,10 +71,10 @@ namespace ulx {
         u64 argi = 0;
 
         std::ostringstream ss;
-        for (u64 i = 0; i < fmt.length(); i++) {
+        for (u64 i = 0; i < fmt.len(); i++) {
             if (fmt[i] == '{' && fmt[i+1] == '}') {
                 formatargs(ss, argi++, args...);
-                i += 2;
+                i += 1;
                 continue;
             }
             ss << fmt[i];

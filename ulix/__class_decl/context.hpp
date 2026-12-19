@@ -16,7 +16,7 @@
 
 #include <dcomp.h>
 #include <d3d11.h>
-#include <dxgi1_2.h>
+#include <dxgi1_5.h>
 #include <wrl/client.h>
 #include <vulkan/vulkan_core.h>
 #undef GetObject
@@ -26,38 +26,31 @@ namespace ulx {
 
     class context final {
         // constexpr members
-        inline static constexpr u32 m_max_frames = 2;
+        inline static constexpr u32 m_maxframes = 2;
 
         // texture caches
         private:
-            hashmap<u64, ats::idx>                      m_bitmap_cache;
-            hashmap<element::texture::vector, ats::idx> m_vector_cache;
-            hashmap<element::texture::text, ats::idx>   m_font_cache;
-            uset<u64>                                   m_pending_indices;
-            vec<u64>                                    m_free_texture_slots;
+            hashmap<u64, ats::idx>                      m_bitmapcache;
+            hashmap<element::texture::vector, ats::idx> m_vectorcache;
+            hashmap<element::texture::text, ats::idx>   m_fontcache;
+            uset<u64>                                   m_pendingbms;
+            dynarr<u64>                                 m_freetex_slots;
 
 
-            u32 m_atlas_x = 0,
-                m_atlas_y = 0;
-            u32 m_atlas_index = 1;
-            u32 m_atlas_height = 0;
+            u32 m_atlas_i = 1,
+                m_atlas_x = 0,
+                m_atlas_y = 0,
+                m_atlas_h = 0;
 
             constexpr auto clear_released_images() noexcept -> void;
-
-        // tick callback & configs
-        public: using tickcallback = callback<void(context&, u64)>;
-        private:
-            time<steady> m_lasttime      = steady::now();
-            tickcallback m_tickcallback;
-            u64          m_delay         = 0;
 
         // render callback & vulkan datas & scene datas
         public: using rendercallback = renderinfo::render_callback;
         private:
             rendercallback m_render_cb;
 
-            vec<vks::vertex>       m_vertices;
-            vec<u32>               m_indices;
+            dynarr<vks::vertex>       m_vertices;
+            dynarr<u32>               m_indices;
             vks::pushconstant      m_pushconstant;
 
             scene m_scene;
@@ -70,7 +63,7 @@ namespace ulx {
             constexpr auto update_scene_objects() noexcept -> void;
 
             constexpr auto push_elements(
-                vec<element>& elements, u32& render_index,
+                dynarr<element>& elements, u32& render_index,
                 const size& parent_size, const point& parent_pos,
                 box parent_layout, f32 parent_padding,
                 f32& x_offset, f32& y_offset, u8 align,
@@ -113,7 +106,6 @@ namespace ulx {
         public:
             constexpr auto exec() noexcept -> int;
             constexpr auto exit() const noexcept -> void;
-            constexpr auto set_tick(const tickcallback& callback, u64 delay) noexcept -> void;
 
             constexpr auto win_show() const noexcept -> void;
             constexpr auto win_hide() const noexcept -> void;
@@ -152,29 +144,29 @@ namespace ulx {
                                        m_index_size = 0,
                                        m_texsize = 0;
             VkDescriptorPool           m_descriptor_pool;
-            VkDeviceMemory             m_shared_memory      = VK_NULL_HANDLE;
-            VkFramebuffer              m_shared_framebuffer = VK_NULL_HANDLE;
-            HANDLE                     m_shared_handle      = nullptr;
+            VkDeviceMemory             m_sharedmem      = VK_NULL_HANDLE;
+            VkFramebuffer              m_sharedfb = VK_NULL_HANDLE;
+            HANDLE                     m_sharedhandle      = nullptr;
 
 
             vkc::buffer                m_texbuf,
                                        m_vertex_buffer,
                                        m_index_buffer;
             vkc::physical_device_info  m_physical_device_infos;
-            vkc::device_queues         m_device_queues;
-            vkc::image                 m_shared_image;
+            vkc::device_queues         m_queues;
+            vkc::image                 m_sharedimg;
 
 
-            vec<pixmap>                m_tex_pixmaps;
-            vec<VkDescriptorSet>       m_descriptor_sets;
-            vec<vkc::texture>          m_textures;
-            vec<VkCommandBuffer>       m_command_buffers;
-            vec<VkFence>               m_in_flight_fences;
-            vec<VkDescriptorImageInfo> m_descimage_infos;
-            vec<VkWriteDescriptorSet>  m_descset_writes;
+            dynarr<pixmap>                m_tex_pixmaps;
+            dynarr<VkDescriptorSet>       m_descriptor_sets;
+            dynarr<vkc::texture>          m_textures;
+            dynarr<VkCommandBuffer>       m_command_buffers;
+            dynarr<VkFence>               m_in_flight_fences;
+            dynarr<VkDescriptorImageInfo> m_descimage_infos;
+            dynarr<VkWriteDescriptorSet>  m_descset_writes;
 
             path                       m_cache_path;
-            stackstr<>                m_appid;
+            stackstr<>                 m_appid;
             bool                       m_texture_pushtag = true;
             u32                        m_current_frame = 0, m_caption = false;
 
@@ -221,7 +213,7 @@ namespace ulx {
         private:
             ID3D11Device*           m_ddevice        = nullptr;
             ID3D11DeviceContext*    m_context        = nullptr;
-            IDXGISwapChain1*        m_swapchain      = nullptr;
+            IDXGISwapChain4*        m_swapchain      = nullptr;
             ID3D11Texture2D*        m_sharedtex      = nullptr;
             IDCompositionDevice*    m_dcomp_device   = nullptr;
             IDCompositionTarget*    m_dcomp_target   = nullptr;

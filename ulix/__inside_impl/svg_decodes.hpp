@@ -16,7 +16,7 @@ namespace ulx::sds {
         return options;
     }
     
-    inline static constexpr auto generate(const path& image, u32 width, u32 height) noexcept -> pack<vec<u8>, u32, u32> {
+    inline static constexpr auto generate(const path& image, u32 width, u32 height) noexcept -> pack<dynarr<u8>, u32, u32> {
         pathstr file_path = image.str();
         resvg_render_tree* tree = nullptr;
         if (resvg_parse_tree_from_file(file_path.chars(), get_options(), &tree) != RESVG_OK)
@@ -39,7 +39,7 @@ namespace ulx::sds {
         transform.f = offset_y;
 
         u32 stride = canvas_w * 4;
-        vec<u8> pixels(stride * canvas_h, 0);
+        dynarr<u8> pixels(stride * canvas_h, 0);
         resvg_render(tree, transform, canvas_w, canvas_h, reinterpret_cast<char*>(pixels.data()));
         resvg_tree_destroy(tree);
 

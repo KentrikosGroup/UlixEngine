@@ -67,10 +67,25 @@ namespace ulx::log {
         }
     }
 
-    inline static constexpr auto str_hresult(HRESULT rs) noexcept -> stackstr<> {
-        auto err = _com_error(rs);
-        auto bstr = _bstr_t(err.ErrorMessage());
-        return static_cast<LPCWCH>(bstr);
+    inline static auto str_hresult(HRESULT rs) noexcept -> stackstr<> {
+        static thread_local char buf[512];
+        DWORD len = FormatMessageA(
+            FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+            nullptr, static_cast<DWORD>(rs),
+            MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+            buf, sizeof(buf), nullptr);
+    
+        if (len > 0) {
+            while (len > 0 && (buf[len-1] == '\r' || buf[len-1] == '\n')) --len;
+            buf[len] = '\0';
+            return buf;
+        }
+    
+        _com_error err(rs);
+        LPCWSTR msg = err.ErrorMessage();
+        if (msg && *msg) return stackstr<>(msg);
+    
+        return "UNKNOWN_HRESULT";
     }
 
     inline static constexpr auto str_dword(DWORD rs) noexcept -> stackstr<> {

@@ -3,6 +3,8 @@
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 
+#include <ulix/stackarr.hpp>
+#include <ulix/strvw.hpp>
 #include <ulix/types.hpp>
 #include <ulix/autohasher.hpp>
 #include <ulix/requires.hpp>
@@ -10,155 +12,142 @@
 #include <windows.h>
 
 namespace ulx {
-    template<u64 c_size = 64> class stackstr final {
-        arr<char, c_size> m_array;
+    template<u64 c_len = 64> class stackstr final {
+        static_assert(c_len > 0, "stablestr size must be at least 1");
+        stackarr<char, c_len> m_array;
 
-        public: template<typename t_strvw = strvw>
-            requires expect<t_strvw, strvw>
-        inline constexpr stackstr(t_strvw view = "") noexcept {
-            strvw sview = strvw(view);
-            static_assert(c_size > 0, "stablestr size must be at least 1");
+        public: using base = stackarr<char, c_len>;
 
-            auto len = std::min(sview.size(), c_size - 1);
-            std::memcpy(m_array.data(), sview.data(), len);
+        public: inline constexpr stackstr(const stackstr&) noexcept = default;
+        public: inline constexpr stackstr(stackstr&&) noexcept = default;
+        public: inline constexpr auto operator==(std::nullptr_t)        const noexcept -> bool { return operator!(); }
+        public: inline constexpr auto operator==(const stackstr& other) const noexcept -> bool { return std::strcmp(chars(), other.chars()) == 0; }
+        public: inline constexpr auto operator==(const char* chars)     const noexcept -> bool { return std::strcmp(this->chars(), chars) == 0; }
+        public: inline constexpr auto operator==(const wchar_t* wchars) const noexcept -> bool { if (wchars == nullptr) return len() == 0; int n = WideCharToMultiByte(CP_UTF8, 0, wchars, -1, nullptr, 0, nullptr, nullptr); if (n <= 0) return false; --n; if (n != len()) return false; char buf[c_len]; int wrt = WideCharToMultiByte(CP_UTF8, 0, wchars, -1, buf, c_len, nullptr, nullptr); if (wrt <= 0) return false; return std::memcmp(chars(), buf, n) == 0; }
+        public: inline constexpr auto operator==(char c)                const noexcept -> bool { return len() == 1 && chars()[0] == c; }
+        public: inline constexpr auto operator==(wchar_t wc)            const noexcept -> bool { char buf[8]; int n = WideCharToMultiByte(CP_UTF8, 0, &wc, 1, buf, sizeof(buf), nullptr, nullptr); if (n <= 0) return false; return len() == n && std::memcmp(chars(), buf, n) == 0; }
+        public: inline constexpr auto operator!=(const stackstr& other) const noexcept -> bool { return !operator==(other); }
+        public: inline constexpr auto operator!=(const char* chars)     const noexcept -> bool { return !operator==(chars); }
+        public: inline constexpr auto operator!=(const wchar_t* wchars) const noexcept -> bool { return !operator==(wchars); }
+        public: inline constexpr auto operator!=(char c)                const noexcept -> bool { return !operator==(c); }
+        public: inline constexpr auto operator!=(wchar_t wc)            const noexcept -> bool { return !operator==(wc); }
+        public: inline constexpr auto operator!() noexcept -> bool { return std::strcmp(chars(), "") == 0; }
+
+        public: inline constexpr stackstr(strvw vw) noexcept {
+            auto len = std::min(vw.len(), c_len - 1);
+            std::memcpy(m_array.data(), vw.chars(), len);
+            m_array[len] = '\0';
+        }
+            
+        public: inline constexpr stackstr(std::nullptr_t) noexcept { m_array[0] = '\0'; }
+        public: inline constexpr stackstr(const char* chars) noexcept {
+            auto len = std::min(std::strlen(chars), c_len - 1);
+            std::memcpy(m_array.data(), chars, len);
             m_array[len] = '\0';
         }
 
-        public: inline constexpr stackstr(const stackstr& other) noexcept {
-            static_assert(c_size > 0, "stablestr size must be at least 1");
-            auto len = std::min(other.len(), c_size - 1);
-            std::memcpy(m_array.data(), other.chars(), len);
+        public: inline constexpr stackstr(char c = '\0') noexcept {
+            auto len = std::min(1ull, c_len - 1);
+            std::memcpy(m_array.data(), &c, len);
             m_array[len] = '\0';
         }
 
         public: inline constexpr stackstr(const wchar_t* wchars) noexcept {
-            static_assert(c_size > 0, "stablestr size must be at least 1");
-            u64 n = WideCharToMultiByte(CP_UTF8, 0, wchars, std::wcslen(wchars), m_array.data(), c_size - 1, nullptr, nullptr);
-            auto len = (n > 0) ? std::min(n, c_size - 1) : 0;
-            m_array[len] = '\0';
+            u64 n = WideCharToMultiByte(CP_UTF8, 0, wchars, std::wcslen(wchars), m_array.data(), c_len - 1, nullptr, nullptr);
+            m_array[std::min(n, c_len - 1)] = '\0';
         }
 
-        public: inline constexpr stackstr(stackstr&& other) noexcept {
-            static_assert(c_size > 0, "stablestr size must be at least 1");
-            auto len = std::min(other.len(), c_size - 1);
-            std::memcpy(m_array.data(), other.chars(), len);
-            m_array[len] = '\0';
-            other.m_array[0] = '\0';
+        public: inline constexpr stackstr(wchar_t wc) noexcept {
+            int n = WideCharToMultiByte(CP_UTF8, 0, &wc, 1, m_array.data(), c_len - 1, nullptr, nullptr);
+            m_array[std::min(n, c_len - 1)] = '\0';
         }
 
-        public: inline constexpr auto array() const noexcept -> const arr<char, c_size>& { return m_array; }
-        public: inline constexpr auto array() noexcept -> arr<char, c_size>& { return m_array; }
+        public: inline constexpr auto operator+(const char* chars) const noexcept -> stackstr {
+            auto result = *this;
+            auto clen = result.len();
+            auto nlen = std::min(std::strlen(chars), c_len - 1 - clen);
+            std::memcpy(result.m_array.data() + clen, chars, nlen);
+            result.m_array[clen + nlen] = '\0';
+            return result;
+        }
+
+        public: template<typename t_other> requires expect<t_other, stackstr>
+        inline constexpr auto operator+(const t_other& other) const noexcept -> stackstr {
+            auto conved = conv(other);
+            return operator+(conved.chars());
+        }
+
+        public: inline constexpr auto operator+(const wchar_t* wchars) const noexcept -> stackstr {
+            auto conved = stackstr(wchars);
+            return operator+(conved.chars());
+        }
+
+        public: inline constexpr auto operator+(char c) const noexcept -> stackstr {
+            auto result = *this;
+            auto clen = result.len();
+            auto nlen = std::min(1ull, c_len - 1 - clen);
+            std::memcpy(result.m_array.data() + clen, &c, nlen);
+            result.m_array[clen + nlen] = '\0';
+            return result;
+        }
+        
+        public: inline constexpr auto operator+(wchar_t wc) const noexcept -> stackstr {
+            auto result = *this;
+            auto clen = result.len();
+            int n = WideCharToMultiByte(CP_UTF8, 0, &wc, 1, result.m_array.data() + clen, c_len - 1 - clen, nullptr, nullptr);
+            result.m_array[clen + (n > 0 ? n : 0)] = '\0';
+            return result;
+        }
+
+        public: inline constexpr auto operator+=(const char* chars) noexcept -> stackstr& {
+            return *this = operator+(chars);
+        }
+        
+        public: template<typename t_other> requires expect<t_other, stackstr>
+        inline constexpr auto operator+=(const t_other& other) noexcept -> stackstr& {
+            return *this = operator+(other);
+        }
+        
+        public: inline constexpr auto operator+=(const wchar_t* wchars) noexcept -> stackstr& {
+            return *this = operator+(wchars);
+        }
+        
+        public: inline constexpr auto operator+=(char c) noexcept -> stackstr& {
+            return *this = operator+(c);
+        }
+        
+        public: inline constexpr auto operator+=(wchar_t wc) noexcept -> stackstr& {
+            return *this = operator+(wc);
+        }
+
+        public: inline constexpr auto operator=(stackstr&& other) noexcept -> stackstr& = default;
+        public: inline constexpr auto operator=(const stackstr& other) noexcept -> stackstr& = default;
+
+        public: inline constexpr auto operator=(const char* chars) noexcept -> stackstr& {
+            *this = stackstr(chars);
+            return *this;
+        }
+
+        public: inline constexpr auto operator=(const wchar_t* wchars) noexcept -> stackstr& {
+            *this = stackstr(wchars);
+            return *this;
+        }
+
+        public: inline constexpr auto array()       noexcept ->       base& { return m_array; }
+        public: inline constexpr auto array() const noexcept -> const base& { return m_array; }
+        public: inline constexpr auto chars()       noexcept ->       char* { return m_array.data(); }
         public: inline constexpr auto chars() const noexcept -> const char* { return m_array.data(); }
-        public: inline constexpr auto chars() noexcept -> char* { return m_array.data(); }
         public: inline constexpr auto wchars(wchar_t* buf, u32 cap) const noexcept -> void { MultiByteToWideChar(CP_UTF8, 0, m_array.data(), -1, buf, cap); }
 
-        public: inline constexpr auto operator==(const stackstr& other) const noexcept -> bool {
-            return std::strcmp(chars(), other.chars()) == 0;
-        }
-
-        public: inline constexpr auto operator=(const stackstr& other) noexcept -> stackstr& {
-            if (this != &other) std::memcpy(m_array.data(), other.m_array.data(), c_size);
-            return *this;
-        }
-
-        public: template<typename t_strvw = strvw>
-            requires expect<t_strvw, strvw>
-        inline constexpr auto operator=(t_strvw view) noexcept -> stackstr& {
-            strvw sview = strvw(view);
-
-            auto len = std::min(sview.size(), c_size - 1);
-            std::memcpy(m_array.data(), sview.data(), len);
-            m_array[len] = '\0';
-            return *this;
-        }
-
-        public: inline constexpr auto operator!() noexcept -> bool {
-            return strvw(m_array) == "";
-        }
-
-        public: template<typename t_strvw>
-            requires expect<t_strvw, strvw>
-        inline constexpr auto operator+=(t_strvw view) noexcept -> stackstr& {
-            strvw sview = strvw(view);
-
-            auto cur_len = std::strlen(chars());
-            auto remaining = c_size - cur_len - 1;
-            auto copy_len = std::min(sview.size(), remaining);
-
-            std::memcpy(m_array.data() + cur_len, sview.data(), copy_len);
-            m_array[cur_len + copy_len] = '\0';
-            return *this;
-        }
-
-        public: inline constexpr auto operator+=(const stackstr& str) noexcept -> stackstr& {
-            auto cur_len = std::strlen(chars());
-            auto remaining = c_size - cur_len - 1;
-            auto copy_len = std::min(str.len(), remaining);
-
-            std::memcpy(m_array.data() + cur_len, str.chars(), copy_len);
-            m_array[cur_len + copy_len] = '\0';
-            return *this;
-        }
-
-        public: inline constexpr auto operator+=(char ch) noexcept -> stackstr& {
-            auto cur_len = std::strlen(chars());
-            if (cur_len < c_size - 1) {
-                m_array[cur_len] = ch;
-                m_array[cur_len + 1] = '\0';
-            }
-            return *this;
-        }
-
-        public: template<typename t_strvw>
-            requires expect<t_strvw, strvw>
-        inline constexpr auto operator+(t_strvw view) const noexcept -> stackstr {
-            strvw sview = strvw(view);
-
-            stackstr result(*this);
-            result += sview;
-            return result;
-        }
-
-        public: inline constexpr auto operator+(char ch) const noexcept -> stackstr {
-            stackstr result(*this);
-            result += ch;
-            return result;
-        }
-
-        public: inline constexpr auto operator+(const stackstr& other) const noexcept -> stackstr {
-            return *this + other.chars();
-        }
-
-        public: friend inline constexpr auto operator+(char lhs, const stackstr& rhs) noexcept -> stackstr {
-            stackstr result(strvw(&lhs, 1));
-            result += rhs.chars();
-            return result;
-        }
-
-        public: friend inline constexpr auto operator+(const char* lhs, const stackstr& rhs) noexcept -> stackstr {
-            auto result = stackstr(lhs);
-            result += rhs.chars();
-            return result;
-        }
-
+        public: inline constexpr auto operator[](u64 index) const noexcept -> char  { return m_array[index]; }
+        public: inline constexpr auto operator[](u64 index)       noexcept -> char& { return m_array[index]; }
+            
         public: template<typename t_any>
         static inline constexpr auto from(t_any value) noexcept -> stackstr {
             stackstr result;
-            auto [ptr, ec] = std::to_chars(result.m_array.data(), result.m_array.data() + c_size - 1, value);
+            auto [ptr, ec] = std::to_chars(result.m_array.data(), result.m_array.data() + c_len - 1, value);
             *ptr = '\0';
             return result;
-        }
-
-        public: inline constexpr auto operator[](u64 index) const noexcept -> char {
-            return m_array[index];
-        }
-
-        public: inline constexpr auto operator[](u64 index) noexcept -> char& {
-            return m_array[index];
-        }
-
-        public: inline constexpr operator strvw() const noexcept {
-            return strvw(m_array.data(), std::strlen(m_array.data()));
         }
 
         public: friend inline constexpr auto operator<<(std::ostream& os, const stackstr& s) noexcept -> std::ostream& {
@@ -166,12 +155,12 @@ namespace ulx {
             return os;
         }
 
+        public: inline constexpr auto begin()       noexcept ->       char* { return m_array.data(); }
         public: inline constexpr auto begin() const noexcept -> const char* { return m_array.data(); }
-        public: inline constexpr auto end() const noexcept -> const char* { return m_array.data() + c_size; }
-        public: inline constexpr auto begin() noexcept -> char* { return m_array.data(); }
-        public: inline constexpr auto end() noexcept -> char* { return m_array.data() + c_size; }
-        public: inline constexpr auto len() const noexcept -> u64 { return std::strlen(chars()); }
-        public: inline constexpr auto copy() const noexcept -> stackstr { return stackstr(*this); }
+        public: inline constexpr auto end()         noexcept ->       char* { return m_array.data() + len(); }
+        public: inline constexpr auto end()   const noexcept -> const char* { return m_array.data() + len(); }
+        public: inline constexpr auto len()   const noexcept -> u64 { return std::strlen(chars()); }
+        public: inline constexpr auto copy()  const noexcept -> stackstr { return stackstr(*this); }
     };
 
     template<u64 size = 64>

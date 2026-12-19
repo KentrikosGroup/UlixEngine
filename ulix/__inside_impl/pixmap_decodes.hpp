@@ -45,7 +45,7 @@ namespace ulx::pds {
         std::unique_ptr<wuffs_webp__decoder>
     >;
 
-    inline static constexpr auto decode(const path& image) noexcept -> pack<vec<u8>, u32, u32> {
+    inline static constexpr auto decode(const path& image) noexcept -> pack<dynarr<u8>, u32, u32> {
         if (!image.exists()) return { {4}, 1, 1 };
         pathstr file = image.str();
 
@@ -53,7 +53,7 @@ namespace ulx::pds {
         if (!rrs) return { {4}, 1, 1 };
         auto raws = rrs.get<bytes>();
 
-        wuffs_base__slice_u8 raw_slice = wuffs_base__make_slice_u8(raws.data(), raws.size());
+        wuffs_base__slice_u8 raw_slice = wuffs_base__make_slice_u8(raws.data(), raws.len());
         i32 fourcc = wuffs_base__magic_number_guess_fourcc(raw_slice, true);
 
         variantdec initaldec;
@@ -75,8 +75,8 @@ namespace ulx::pds {
             return { {4}, 1, 1 };
 
         wuffs_base__io_buffer src_buffer;
-        src_buffer.data = wuffs_base__make_slice_u8(raws.data(), raws.size());
-        src_buffer.meta.wi = raws.size();
+        src_buffer.data = wuffs_base__make_slice_u8(raws.data(), raws.len());
+        src_buffer.meta.wi = raws.len();
         src_buffer.meta.ri = 0;
         src_buffer.meta.pos = 0;
         src_buffer.meta.closed = true;
@@ -94,15 +94,15 @@ namespace ulx::pds {
 
         size_t stride = 4 * w;
         size_t buffer_size = stride * h;
-        vec<u8> pixels(buffer_size);
+        dynarr<u8> pixels(buffer_size);
         wuffs_base__slice_u8 slice = wuffs_base__make_slice_u8(pixels.data(), buffer_size);
         status = wuffs_base__pixel_buffer__set_from_slice(&pixel_buffer, &pixel_config, slice);
         if (wuffs_base__status__is_error(&status))
             return { {4}, 1, 1 };
 
         wuffs_base__range_ii_u64 workbuffer_len = decoder->workbuf_len();
-        vec<u8> work_memory(workbuffer_len.max_incl, 0);
-        wuffs_base__slice_u8 workbuf = wuffs_base__make_slice_u8(work_memory.data(), work_memory.size());
+        dynarr<u8> work_memory(workbuffer_len.max_incl, 0);
+        wuffs_base__slice_u8 workbuf = wuffs_base__make_slice_u8(work_memory.data(), work_memory.len());
 
         status = decoder->decode_frame(&pixel_buffer, &src_buffer, WUFFS_BASE__PIXEL_BLEND__SRC, workbuf, nullptr);
         if (wuffs_base__status__is_error(&status))

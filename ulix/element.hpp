@@ -47,8 +47,8 @@ namespace ulx {
 
         private:
         strvw        m_id;
-        vec<element> m_elements;
-        vec<element> m_shadows;
+        dynarr<element> m_elements;
+        dynarr<element> m_shadows;
 
         point m_pos = {0, 0};
         size  m_size = {0, 0};
@@ -149,7 +149,7 @@ namespace ulx {
         public: template<typename t_child_element>
             requires expect<t_child_element, element>
         inline constexpr auto child(t_child_element&& obj) noexcept -> element& {
-            m_elements.push_back(std::forward<t_child_element>(obj));
+            m_elements.add(std::forward<t_child_element>(obj));
             return *this;
         }
 
@@ -270,7 +270,7 @@ namespace ulx {
                 .back(shadow.get_color());
             c.m_type = shadowa;
             c.m_data = {f32(shadow.get_inset()), shadow.get_exp(), 0, 0};
-            m_shadows.push_back(c);
+            m_shadows.add(c);
             return *this;
         }
 
@@ -290,7 +290,7 @@ namespace ulx {
         public: inline constexpr auto get_border_width() const noexcept -> f32 { return m_border_width; }
         public: inline constexpr auto get_size() const noexcept -> const ulx::size& { return m_size; }
         public: inline constexpr auto get_pos() const noexcept -> const point& { return m_pos; }
-        public: inline constexpr auto get_children() const noexcept -> const vec<ulx::element>& { return m_elements; }
+        public: inline constexpr auto get_children() const noexcept -> const dynarr<ulx::element>& { return m_elements; }
         public: inline constexpr auto get_tex() const noexcept -> const texture::variant& { return m_texture; }
         public: inline constexpr auto get_align() const noexcept -> u8 { return m_align; }
         public: inline constexpr auto get_pad() const noexcept -> f32 { return m_padding; }
@@ -302,7 +302,7 @@ namespace ulx {
         public: inline constexpr auto get_cursor() const noexcept -> ulx::cursor { return m_curs; }
         public: inline constexpr auto get_data() const noexcept -> const vm::vec4& { return m_data; }
         public: inline constexpr auto get_type() const noexcept -> elemtype { return m_type; }
-        public: inline constexpr auto get_shadows() noexcept -> vec<element>& { return m_shadows; }
+        public: inline constexpr auto get_shadows() noexcept -> dynarr<element>& { return m_shadows; }
     };
 }
 
