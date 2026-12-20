@@ -92,15 +92,23 @@ namespace ulx {
                  m_snapwin = nullptr;
             bool m_mainwin_titled = false,
                  m_mainwin_resizable = false;
-            u32  m_mainwin_width = 0,
+            std::atomic<u32>  m_mainwin_width = 0,
                  m_mainwin_height = 0;
+            u32  m_shared_width = 0,
+                 m_shared_height = 0;
             size m_mainwin_minsize,
                  m_mainwin_maxsize;
-            bool m_maxtag = false,
+            std::atomic<bool> m_maxtag = false,
                  m_mintag = false,
                  m_restoretag = false;
+            HANDLE m_render_thread = nullptr;
+            SRWLOCK m_data_lock;
+            bool m_exittag = false;
 
             constexpr auto create_window(const wininfo& window_info, const appinfo& app_info) noexcept -> void;
+            constexpr auto get_max_screen_resolution() noexcept -> void;
+            static DWORD WINAPI render_thread_proc(LPVOID param);
+            constexpr auto render_loop() noexcept -> void;
 
         // window interfaces
         public:
@@ -170,7 +178,6 @@ namespace ulx {
             bool                       m_texture_pushtag = true;
             u32                        m_current_frame = 0, m_caption = false;
 
-            constexpr auto render_frame() noexcept -> void;
             constexpr auto create_vulkan_objects(const appinfo& application_info, const renderinfo& render_info) noexcept -> void;
             constexpr auto destroy_vulkan_objects() noexcept -> void;
             constexpr auto record_command_buffer(VkCommandBuffer command_buffer, u32 image_index) noexcept -> void;
@@ -222,7 +229,6 @@ namespace ulx {
             constexpr auto create_d3d_objects() noexcept -> void;
             constexpr auto create_swapchain() noexcept -> void;
             constexpr auto check_shared_image_support() noexcept -> void;
-            constexpr auto resize_swapchain() noexcept -> void;
             constexpr auto create_shared_texture() noexcept -> void;
             constexpr auto destroy_dxgi_objects() noexcept -> void;
 

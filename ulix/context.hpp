@@ -405,13 +405,11 @@ inline constexpr auto ulx::context::win32_process(HWND hwnd, UINT msg, WPARAM wp
             if (IsZoomed(hwnd))
                 params->rgrc[0].top += ctx->m_client_title_h;
 
-            if (!ctx->m_dcomp_device) break;
             int border_size = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
             ctx->m_mainwin_width = params->rgrc[0].right - params->rgrc[0].left - border_size * 2;
             ctx->m_mainwin_height = params->rgrc[0].bottom - params->rgrc[0].top - border_size * 2;
             ctx->update_push_constant();
-            ctx->resize_swapchain();
-            ctx->render_frame();
+            
             break;
         } case WM_GETMINMAXINFO: {
             auto* ctx = reinterpret_cast<context*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
@@ -468,7 +466,14 @@ inline constexpr auto ulx::context::debug_callback(VkDebugUtilsMessageSeverityFl
     return VK_FALSE;
 }
 
+inline constexpr auto ulx::context::get_max_screen_resolution() noexcept -> void {
+    m_shared_width = GetSystemMetrics(SM_CXSCREEN);
+    m_shared_height = GetSystemMetrics(SM_CYSCREEN);
+}
+
 inline constexpr auto ulx::context::create_window(const wininfo& window_info, const appinfo& app_info) noexcept -> void {
+    get_max_screen_resolution();
+
     auto title = window_info.get_title();
     auto clsname = title.copy() + "_WindowClass";
     auto iconpat = app_info.get_iconfile();
@@ -539,24 +544,29 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
 }
 
 inline constexpr ulx::context::context(const appinfo& application_info, const wininfo& window_info, const renderinfo& render_info) noexcept {
+    InitializeSRWLock(&m_data_lock);
     m_cache_path = application_info.get_cachedir();
     m_tex_pixmaps = { pixmap(1, 1), pixmap(2048, 2048) };
 
     create_window(window_info, application_info);
     create_vulkan_objects(application_info, render_info);
     create_d3d_objects();
+    
+    m_render_thread = CreateThread(nullptr, 0, render_thread_proc, this, 0, nullptr);
 }
 
 inline constexpr ulx::context::~context() noexcept {
+    m_exittag = true;
+    if (m_render_thread) {
+        WaitForSingleObject(m_render_thread, INFINITE);
+        CloseHandle(m_render_thread);
+    }
     destroy_vulkan_objects();
     destroy_dxgi_objects();
 }
 
 inline constexpr auto ulx::context::exec() noexcept -> int {
     MSG msg{}; while (true) {
-        render_frame();
-        Sleep(1);
-
         if (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) return msg.wParam;
             TranslateMessage(&msg);
@@ -1061,7 +1071,7 @@ inline constexpr auto ulx::context::record_command_buffer(VkCommandBuffer comman
     renderpass_bi.renderPass = m_render_pass;
     renderpass_bi.framebuffer = m_sharedfb;
     renderpass_bi.renderArea.offset = {0, 0};
-    renderpass_bi.renderArea.extent = {m_mainwin_width, m_mainwin_height};
+    renderpass_bi.renderArea.extent = { m_shared_width, m_shared_height };
     renderpass_bi.clearValueCount = 1;
     renderpass_bi.pClearValues = &clear_color;
     vkCmdBeginRenderPass(command_buffer, &renderpass_bi, VK_SUBPASS_CONTENTS_INLINE);
@@ -1078,7 +1088,7 @@ inline constexpr auto ulx::context::record_command_buffer(VkCommandBuffer comman
 
     VkRect2D scissor{};
     scissor.offset = {0, 0};
-    scissor.extent = {m_mainwin_width, m_mainwin_height};
+    scissor.extent = { m_mainwin_width, m_mainwin_height };
     vkCmdSetScissor(command_buffer, 0, 1, &scissor);
 
     constexpr VkDeviceSize offsets[] = {0};
@@ -1093,70 +1103,6 @@ inline constexpr auto ulx::context::record_command_buffer(VkCommandBuffer comman
     vkCmdEndRenderPass(command_buffer);
     log::uassert_vkresult(vkEndCommandBuffer(command_buffer),
         "end commandbuffer failed");
-}
-
-inline constexpr auto ulx::context::resize_swapchain() noexcept -> void {
-    if (m_sharedhandle) CloseHandle(m_sharedhandle);
-    if (m_sharedtex) m_sharedtex->Release();
-    m_sharedimg.release(m_device);
-    vkFreeMemory(m_device, m_sharedmem, nullptr);
-    vkDestroyFramebuffer(m_device, m_sharedfb, nullptr);
-    m_sharedtex = nullptr;
-    m_sharedhandle = nullptr;
-    m_sharedmem = VK_NULL_HANDLE;
-    m_sharedfb = VK_NULL_HANDLE;
-
-    log::uassert_hresult(m_swapchain->ResizeBuffers(0, m_mainwin_width, m_mainwin_height, DXGI_FORMAT_UNKNOWN, 0),
-        "resize swapchain buffers failed");
-
-    create_shared_texture();
-    create_shared_texture();
-    create_shared_image();
-    allocate_shared_image_memory();
-    create_shared_image_view();
-    create_shared_framebuffer();
-    if (m_dcomp_device) log::uassert_hresult(m_dcomp_device->Commit(),
-        "commit dcomp after resize failed");
-}
-
-inline constexpr auto ulx::context::render_frame() noexcept -> void {
-    if (m_maxtag) { ShowWindow(m_mainwin, SW_MAXIMIZE); m_maxtag = false; }
-    if (m_mintag) { ShowWindow(m_mainwin, SW_MINIMIZE); m_mintag = false; }
-    if (m_restoretag) { ShowWindow(m_mainwin, SW_RESTORE); m_restoretag = false; }
-
-    if (IsIconic(m_mainwin) || m_mainwin_width == 0 || m_mainwin_height == 0) {
-        RECT rect; GetClientRect(m_mainwin, &rect);
-        m_mainwin_width = rect.right - rect.left;
-        m_mainwin_height = rect.bottom - rect.top;
-        return;
-    }
-
-    vkWaitForFences(m_device, 1, &m_in_flight_fences[m_current_frame], VK_TRUE, UINT64_MAX);
-
-    update_scene_objects();
-    update_object_buffers();
-
-    vkResetFences(m_device, 1, &m_in_flight_fences[m_current_frame]);
-    vkResetCommandBuffer(m_command_buffers[m_current_frame], 0);
-    record_command_buffer(m_command_buffers[m_current_frame], 0);
-
-    VkSubmitInfo submit_info{};
-    submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submit_info.commandBufferCount = 1;
-    submit_info.pCommandBuffers = &m_command_buffers[m_current_frame];
-    log::uassert_vkresult(vkQueueSubmit(m_queues.graphics_queue, 1, &submit_info, m_in_flight_fences[m_current_frame]),
-        "submit graphics queue failed");
-
-    vkWaitForFences(m_device, 1, &m_in_flight_fences[m_current_frame], VK_TRUE, UINT64_MAX);
-
-    dxptr<ID3D11Texture2D> backbuffer = nullptr;
-    log::uassert_hresult(m_swapchain->GetBuffer(0, IID_PPV_ARGS(&backbuffer)),
-        "get swaochain backbuffer failed");
-    m_context->CopyResource(backbuffer.Get(), m_sharedtex);
-    m_context->Flush();
-    m_swapchain->Present(1, 0);
-
-    m_current_frame = (m_current_frame + 1) % m_maxframes;
 }
 
 inline constexpr auto ulx::context::create_descriptor_set_layout() noexcept -> void {
@@ -1439,20 +1385,20 @@ inline constexpr auto ulx::context::create_swapchain() noexcept -> void {
     log::uassert_hresult(dxgi_device->GetAdapter(&adapter), "get adapter failed");
     log::uassert_hresult(adapter->GetParent(IID_PPV_ARGS(&factory)), "get adapter parent failed");
 
-    DXGI_SWAP_CHAIN_DESC1 swapchain_create_info{};
-    swapchain_create_info.Width              = m_mainwin_width;
-    swapchain_create_info.Height             = m_mainwin_height;
-    swapchain_create_info.Format             = DXGI_FORMAT_R8G8B8A8_UNORM;
-    swapchain_create_info.SampleDesc.Count   = 1;
-    swapchain_create_info.SampleDesc.Quality = 0;
-    swapchain_create_info.BufferUsage        = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    swapchain_create_info.BufferCount        = 2;
-    swapchain_create_info.SwapEffect         = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-    swapchain_create_info.Scaling            = DXGI_SCALING_STRETCH;
-    swapchain_create_info.AlphaMode          = DXGI_ALPHA_MODE_UNSPECIFIED;
-    swapchain_create_info.Flags              = 0;
+    DXGI_SWAP_CHAIN_DESC1 swapchain_ci{};
+    swapchain_ci.Width              = m_shared_width;
+    swapchain_ci.Height             = m_shared_height;
+    swapchain_ci.Format             = DXGI_FORMAT_R8G8B8A8_UNORM;
+    swapchain_ci.SampleDesc.Count   = 1;
+    swapchain_ci.SampleDesc.Quality = 0;
+    swapchain_ci.BufferUsage        = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    swapchain_ci.BufferCount        = 2;
+    swapchain_ci.SwapEffect         = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    swapchain_ci.Scaling            = DXGI_SCALING_STRETCH;
+    swapchain_ci.AlphaMode          = DXGI_ALPHA_MODE_UNSPECIFIED;
+    swapchain_ci.Flags              = 0;
     dxptr<IDXGISwapChain1> swapchain1 = nullptr;
-    log::uassert_hresult(factory->CreateSwapChainForComposition(m_ddevice, &swapchain_create_info, nullptr, &swapchain1),
+    log::uassert_hresult(factory->CreateSwapChainForComposition(m_ddevice, &swapchain_ci, nullptr, &swapchain1),
         "create swapchain failed");
     log::uassert_hresult(swapchain1->QueryInterface(IID_PPV_ARGS(&m_swapchain)),
         "query IDXGISwapChain4 failed");
@@ -1473,8 +1419,8 @@ inline constexpr auto ulx::context::create_swapchain() noexcept -> void {
 
 inline constexpr auto ulx::context::create_shared_texture() noexcept -> void {
     D3D11_TEXTURE2D_DESC texture_create_info{};
-    texture_create_info.Width          = m_mainwin_width;
-    texture_create_info.Height         = m_mainwin_height;
+    texture_create_info.Width          = m_shared_width;
+    texture_create_info.Height         = m_shared_height;
     texture_create_info.Format         = DXGI_FORMAT_R8G8B8A8_UNORM;
     texture_create_info.SampleDesc.Count = 1;
     texture_create_info.BindFlags      = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
@@ -1553,8 +1499,8 @@ inline constexpr auto ulx::context::create_shared_framebuffer() noexcept -> void
     framebuffer_create_info.renderPass = m_render_pass;
     framebuffer_create_info.attachmentCount = 1;
     framebuffer_create_info.pAttachments = &m_sharedimg.m_view;
-    framebuffer_create_info.width = m_mainwin_width;
-    framebuffer_create_info.height = m_mainwin_height;
+    framebuffer_create_info.width = m_shared_width;
+    framebuffer_create_info.height = m_shared_height;
     framebuffer_create_info.layers = 1;
     log::uassert_vkresult(vkCreateFramebuffer(m_device, &framebuffer_create_info, nullptr, &m_sharedfb),
         "create framebuffer failed");
@@ -1655,7 +1601,7 @@ inline constexpr auto ulx::context::create_shared_image() noexcept -> void {
     image_create_info.pNext = &external_memory_image_create_info;
     image_create_info.imageType     = VK_IMAGE_TYPE_2D;
     image_create_info.format        = VK_FORMAT_R8G8B8A8_UNORM;
-    image_create_info.extent        = { m_mainwin_width, m_mainwin_height, 1 };
+    image_create_info.extent        = { m_shared_width, m_shared_height, 1 };
     image_create_info.mipLevels     = 1;
     image_create_info.arrayLayers   = 1;
     image_create_info.samples       = VK_SAMPLE_COUNT_1_BIT;
@@ -1692,4 +1638,50 @@ inline constexpr auto ulx::context::create_vulkan_objects(const appinfo& applica
     create_command_buffers();
     create_sync_objects();
     update_object_buffers();
+}
+
+inline DWORD WINAPI ulx::context::render_thread_proc(LPVOID param) {
+    auto* ctx = static_cast<context*>(param);
+    ctx->render_loop();
+    return 0;
+}
+
+inline constexpr auto ulx::context::render_loop() noexcept -> void {
+    while (!m_exittag) {
+        AcquireSRWLockShared(&m_data_lock);
+        u32 width = m_mainwin_width;
+        u32 height = m_mainwin_height;
+        ReleaseSRWLockShared(&m_data_lock);
+
+        if (m_maxtag || m_mintag || m_restoretag) { vkDeviceWaitIdle(m_device); }
+        if (m_maxtag)     { ShowWindow(m_mainwin, SW_MAXIMIZE); m_maxtag = false; }
+        if (m_mintag)     { ShowWindow(m_mainwin, SW_MINIMIZE); m_mintag = false; }
+        if (m_restoretag) { ShowWindow(m_mainwin, SW_RESTORE); m_restoretag = false; }
+        
+        if (IsIconic(m_mainwin) || width == 0 || height == 0) continue;
+        vkWaitForFences(m_device, 1, &m_in_flight_fences[m_current_frame], VK_TRUE, UINT64_MAX);
+
+        AcquireSRWLockExclusive(&m_data_lock);
+            update_scene_objects();
+            update_object_buffers();
+        ReleaseSRWLockExclusive(&m_data_lock);
+
+        vkResetFences(m_device, 1, &m_in_flight_fences[m_current_frame]);
+        vkResetCommandBuffer(m_command_buffers[m_current_frame], 0);
+        record_command_buffer(m_command_buffers[m_current_frame], 0);
+
+        VkSubmitInfo submit_info{};
+        submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+        submit_info.commandBufferCount = 1;
+        submit_info.pCommandBuffers = &m_command_buffers[m_current_frame];
+        log::uassert_vkresult(vkQueueSubmit(m_queues.graphics_queue, 1, &submit_info, m_in_flight_fences[m_current_frame]),
+            "submit graphics queue failed");
+        dxptr<ID3D11Texture2D> backbuffer = nullptr;
+        log::uassert_hresult(m_swapchain->GetBuffer(0, IID_PPV_ARGS(&backbuffer)), "get swapchain backbuffer failed");
+        
+        D3D11_BOX src_box = { 0, 0, 0, m_shared_width, m_shared_height, 1 };
+        m_context->CopySubresourceRegion(backbuffer.Get(), 0, 0, 0, 0, m_sharedtex, 0, &src_box);
+        m_context->Flush(); m_swapchain->Present(1, 0);
+        m_current_frame = (m_current_frame + 1) % m_maxframes;
+    }
 }
