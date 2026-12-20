@@ -26,6 +26,7 @@ namespace ulx {
     using u64 = std::uint64_t;
     using f32 = float;
     using f64 = double;
+    using wchar = wchar_t;
 
     // standard type alias
     using str = std::string;

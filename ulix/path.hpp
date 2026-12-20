@@ -1,9 +1,11 @@
 #pragma once
+#include <ulix/iterator.hpp>
 #include <ulix/requires.hpp>
 #include <ulix/result.hpp>
 #include <ulix/stackstr.hpp>
 #include <ulix/dynarr.hpp>
 #include <ulix/types.hpp>
+#include <ulix/winfunc.hpp>
 #include <fstream>
 
 namespace ulx {
@@ -30,14 +32,16 @@ namespace ulx {
             if (!exists()) return path_doesnt_exists;
             if (!is_file()) return path_isnot_file;
 
-            std::ifstream file = std::ifstream(m_path.chars(), std::ios::in | std::ios::binary);
+            auto file = std::ifstream(m_path.chars(), std::ios::in | std::ios::binary);
             if (!file.is_open()) return open_file_failed;
-            return t_str_or_bytes(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+
+            auto iter = iterator<std::istreambuf_iterator<char>>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+            return t_str_or_bytes(iter);
         }
 
         public: inline constexpr auto exists() const noexcept -> bool {
-            wchar_t wbuf[260]; m_path.wchars(wbuf, 260);
-            return GetFileAttributesW(wbuf) != INVALID_FILE_ATTRIBUTES;
+            auto warr = wchars<pathstr::stacklen()>(m_path);
+            return GetFileAttributesW(warr.data()) != INVALID_FILE_ATTRIBUTES;
         }
         public: inline constexpr auto suffix() const noexcept -> pathstr {
             const char* dot = nullptr;
@@ -62,7 +66,7 @@ namespace ulx {
             bool has_sfx = dot && dot != cur && !(last_sep && dot == last_sep + 1);
             u64 base_len = has_sfx ? static_cast<u64>(dot - cur) : strlen(cur);
 
-            char buf[260];
+            char buf[pathstr::stacklen()];
             if (base_len >= sizeof(buf)) base_len = sizeof(buf) - 1;
             memcpy(buf, cur, base_len);
             buf[base_len] = '\0';
@@ -89,7 +93,7 @@ namespace ulx {
 
             size_t len = (dot && dot != name) ? static_cast<size_t>(dot - name) : strlen(name);
 
-            char buf[260];
+            char buf[pathstr::stacklen()];
             if (len >= sizeof(buf)) len = sizeof(buf) - 1;
             memcpy(buf, name, len);
             buf[len] = '\0';
@@ -99,8 +103,8 @@ namespace ulx {
         public: inline constexpr auto str() const noexcept -> const pathstr& { return m_path; }
 
         public: inline static constexpr auto cwd() noexcept -> path {
-            wchar_t wbuf[260]; GetCurrentDirectoryW(260, wbuf);
-            return pathstr(wbuf);
+            wchar_t wbuf[pathstr::stacklen()]; GetCurrentDirectoryW(pathstr::stacklen(), wbuf);
+            return wstacks<pathstr::stacklen()>(wbuf);
         }
 
         public: friend inline constexpr auto operator<<(std::ostream& os, const path& pat) noexcept -> std::ostream& {
@@ -127,10 +131,8 @@ namespace ulx {
         public: inline constexpr auto create_dir() const noexcept -> bool {
             if (m_path.len() == 0) return false;
 
-            wchar_t wbuf[260];
-            m_path.wchars(wbuf, 260);
-
-            DWORD attr = GetFileAttributesW(wbuf);
+            auto warr = wchars<pathstr::stacklen()>(m_path);
+            DWORD attr = GetFileAttributesW(warr.data());
             if (attr != INVALID_FILE_ATTRIBUTES)
                 return (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
 
@@ -138,7 +140,7 @@ namespace ulx {
             if (parent_path.str().len() > 0 && !parent_path.create_dir())
                 return false;
 
-            return CreateDirectoryW(wbuf, nullptr) != 0;
+            return CreateDirectoryW(warr.data(), nullptr) != 0;
         }
 
         public: template<typename... Args>
@@ -169,8 +171,8 @@ namespace ulx {
         }
 
         public: inline constexpr auto is_file() const noexcept -> bool {
-            wchar_t wbuf[260]; m_path.wchars(wbuf, 260);
-            DWORD attr = GetFileAttributesW(wbuf);
+            auto warr = wchars<pathstr::stacklen()>(m_path);
+            DWORD attr = GetFileAttributesW(warr.data());
             if (attr == INVALID_FILE_ATTRIBUTES) return false;
             if (attr & FILE_ATTRIBUTE_DIRECTORY) return false;
             if (attr & FILE_ATTRIBUTE_REPARSE_POINT) return false;

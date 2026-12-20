@@ -26,7 +26,7 @@ inline constexpr auto ulx::context::update_push_constant() noexcept -> void {
 }
 
 inline constexpr auto ulx::context::clear_released_images() noexcept -> void {
-    if (tim::pending_ids.empty()) return;
+    if (!tim::pending_ids) return;
     for (u64 id : tim::pending_ids) {
         auto it = m_bitmapcache.find(id);
         if (it != m_bitmapcache.end()) {
@@ -58,9 +58,9 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                     idx = it->second;
                 else {
                     u64 tex_idx;
-                    if (!m_freetex_slots.empty()) {
+                    if (m_freetex_slots) {
                         tex_idx = m_freetex_slots.back();
-                        m_freetex_slots.rmlast();
+                        m_freetex_slots.remove(-1);
                         if (tex_idx >= m_tex_pixmaps.len()) {
                             m_tex_pixmaps.resize(tex_idx + 1, pixmap(0, 0));
                         }
@@ -152,14 +152,14 @@ inline constexpr auto ulx::context::push_element(
     f32 uvw = uvsiz.w(), uvh = uvsiz.h();
 
     auto data = elem.get_data();
-    m_vertices.insert(m_vertices.end(), {
-        {top_right,    background_color_vec, physical(elem.get_brcorner_radius()), half_size, border_width, border_color_vec, center, {uvx + uvw, uvy + uvh}, texture_index, elemtype, data},
-        {top_left,     background_color_vec, physical(elem.get_blcorner_radius()), half_size, border_width, border_color_vec, center, {uvx, uvy + uvh},       texture_index, elemtype, data},
-        {bottom_left,  background_color_vec, physical(elem.get_tlcorner_radius()), half_size, border_width, border_color_vec, center, {uvx, uvy},             texture_index, elemtype, data},
-        {bottom_right, background_color_vec, physical(elem.get_trcorner_radius()), half_size, border_width, border_color_vec, center, {uvx + uvw, uvy},       texture_index, elemtype, data}});
-    m_indices.insert(m_indices.end(), {
+    m_vertices.add(
+        vks::vertex(top_right,    background_color_vec, physical(elem.get_brcorner_radius()), half_size, border_width, border_color_vec, center, {uvx + uvw, uvy + uvh}, texture_index, elemtype, data),
+        vks::vertex(top_left,     background_color_vec, physical(elem.get_blcorner_radius()), half_size, border_width, border_color_vec, center, {uvx, uvy + uvh},       texture_index, elemtype, data),
+        vks::vertex(bottom_left,  background_color_vec, physical(elem.get_tlcorner_radius()), half_size, border_width, border_color_vec, center, {uvx, uvy},             texture_index, elemtype, data),
+        vks::vertex(bottom_right, background_color_vec, physical(elem.get_trcorner_radius()), half_size, border_width, border_color_vec, center, {uvx + uvw, uvy},       texture_index, elemtype, data));
+    m_indices.add(
         render_index, render_index + 1, render_index + 2,
-        render_index + 2, render_index + 3, render_index});
+        render_index + 2, render_index + 3, render_index);
     render_index += 4;
 }
 
@@ -213,7 +213,7 @@ inline constexpr auto ulx::context::push_elements(
     f32& x_offset, f32& y_offset, u8 align,
     POINT& cursor_pt, HWND pt_hwnd, int left_mouse_state
 ) noexcept -> void {
-    if (elements.empty()) return;
+    if (!elements) return;
     for (auto& elem : elements) {
         ulx::size siz = elem.get_size();
         auto pos = elem.get_pos();
@@ -474,9 +474,9 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
     auto iconpat = app_info.get_iconfile();
     auto icon = iconpat.str();
 
-    wchar_t wtitle[64];   title.wchars(wtitle, 64);
-    wchar_t wclsname[64]; clsname.wchars(wclsname, 64);
-    wchar_t wicon[64];    icon.wchars(wicon, 64);
+    auto wtitle   = wchars<stackstr<>::stacklen()>(title);
+    auto wclsname = wchars<stackstr<>::stacklen()>(clsname);
+    auto wicon    = wchars<pathstr::stacklen()>(icon);
 
     auto size = window_info.get_size();
     auto pos = window_info.get_pos();
@@ -509,16 +509,16 @@ inline constexpr auto ulx::context::create_window(const wininfo& window_info, co
     main_window_class.lpfnWndProc = win32_process;
     main_window_class.hInstance = hinstance;
     main_window_class.hCursor = LoadCursorW(NULL, IDC_ARROW);
-    main_window_class.lpszClassName = wclsname;
+    main_window_class.lpszClassName = wclsname.data();
     if (iconpat.exists()) {
         HICON hicon = reinterpret_cast<HICON>(LoadImageW(
-            NULL, wicon, IMAGE_ICON, 0, 0, LR_LOADFROMFILE ));
+            NULL, wicon.data(), IMAGE_ICON, 0, 0, LR_LOADFROMFILE ));
         main_window_class.hIcon = hicon;
         main_window_class.hIconSm = hicon;
     } log::uassert_dword(RegisterClassExW(&main_window_class) != 0, "register main window class failed");
 
     m_mainwin = CreateWindowExW(
-        0, wclsname, wtitle,
+        0, wclsname.data(), wtitle.data(),
         window_style, px, py, pwidth, pheight,
         NULL, NULL, hinstance, this);
     log::uassert_dword(m_mainwin != nullptr, "create main window failed");

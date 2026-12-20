@@ -6,6 +6,8 @@
 #include <windows.h>
 #include <ulix/types.hpp>
 #include <ulix/size.hpp>
+#include <ulix/stackarr.hpp>
+#include <ulix/stackstr.hpp>
 #include <ulix/__inside_impl/log_utils.hpp>
 
 namespace ulx {
@@ -23,4 +25,19 @@ namespace ulx {
     inline static constexpr auto physical(f32 logical_pixels) noexcept -> f32 { return logical_pixels * dpi_scale; }
     inline static constexpr auto logical(const size& sz) noexcept -> size { return sz * inv_dpi_scale; }
     inline static constexpr auto physical(const size& sz) noexcept -> size { return sz * dpi_scale; }
+
+    template<u64 c_stacksize>
+    inline static constexpr auto wchars(const stackstr<c_stacksize>& stacks) noexcept -> stackarr<wchar, c_stacksize> {
+        stackarr<wchar, c_stacksize> warr;
+        if (!MultiByteToWideChar(CP_UTF8, 0, stacks.chars(), -1, warr.data(), c_stacksize)) warr.fill(0);
+        return warr;
+    }
+
+    template<u64 c_stacksize>
+    inline static constexpr auto wstacks(const wchar* stacks) noexcept -> stackstr<c_stacksize> {
+        stackstr<c_stacksize> wstacks;
+        if (!WideCharToMultiByte(CP_UTF8, 0, stacks, -1, wstacks.chars(), c_stacksize, nullptr, nullptr)) 
+            wstacks.fill(0);
+        return wstacks;
+    }
 }

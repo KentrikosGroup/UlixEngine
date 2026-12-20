@@ -83,7 +83,12 @@ namespace ulx::log {
     
         _com_error err(rs);
         LPCWSTR msg = err.ErrorMessage();
-        if (msg && *msg) return stackstr<>(msg);
+        stackstr<> wstacks;
+        if (msg && *msg) {
+            if (!WideCharToMultiByte(CP_UTF8, 0, msg, -1, wstacks.chars(), stackstr<>::stacklen(), nullptr, nullptr)) 
+                wstacks.fill(0);
+            return wstacks;
+        }
     
         return "UNKNOWN_HRESULT";
     }

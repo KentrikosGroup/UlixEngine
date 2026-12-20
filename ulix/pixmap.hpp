@@ -54,10 +54,12 @@ namespace ulx {
         public: inline constexpr auto pixel_size() const noexcept -> u64 { return m_size; }
         public: inline constexpr auto pixels() noexcept -> dynarr<ulx::u8>& { return m_pixels; }
 
-        public: inline constexpr auto savepng(const path& p) const noexcept -> void {
+        public: inline constexpr auto savepng(const path& p) const noexcept -> bool {
             std::vector<u8> out;
-            fpng::fpng_encode_image_to_memory(m_pixels.data(), m_width, m_height, 4, out);
+            bool suc = fpng::fpng_encode_image_to_memory(m_pixels.data(), m_width, m_height, 4, out);
             p.write(out);
+
+            return suc;
         }
     };
 }

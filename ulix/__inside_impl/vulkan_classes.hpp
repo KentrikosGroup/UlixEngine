@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <vulkan/vulkan_core.h>
 #include <ulix/types.hpp>
+#include <ulix/dynarr.hpp>
 #include <ulix/__inside_impl/log_utils.hpp>
 
 namespace ulx::vkc {
@@ -43,10 +44,7 @@ namespace ulx::vkc {
             }
         }
 
-        inline constexpr auto is_adequate() noexcept -> bool {
-            return !surface_formats.empty() &&
-                    !present_modes.empty();
-        }
+        inline constexpr auto is_adequate() noexcept -> bool { return surface_formats && present_modes; }
     };
 
     struct physical_device_info final {
