@@ -26,7 +26,7 @@ namespace ulx {
             using none = std::monostate;
             using bitmap = const image*;
             using vector = svg;
-            using text = pack<u8char, font>;
+            using text = pack<u32, font>;
             using variant = std::variant<none, bitmap, vector, text>;
         };
 
@@ -185,8 +185,8 @@ namespace ulx {
 
         public: template<typename t_font = font>
             requires expect<t_font, font>
-        inline constexpr auto tex(u8char chr, t_font&& font = {}) noexcept -> element& {
-            m_texture.emplace<texture::text>(chr, std::forward<t_font>(font));
+        inline constexpr auto tex(u32 id, t_font&& font = {}) noexcept -> element& {
+            m_texture.emplace<texture::text>(id, std::forward<t_font>(font));
             return *this;
         }
 
@@ -290,7 +290,12 @@ namespace ulx {
         public: inline constexpr auto get_border_width() const noexcept -> f32 { return m_border_width; }
         public: inline constexpr auto get_size() const noexcept -> const ulx::size& { return m_size; }
         public: inline constexpr auto get_pos() const noexcept -> const point& { return m_pos; }
-        public: inline constexpr auto get_children() const noexcept -> const dynarr<ulx::element>& { return m_elements; }
+        public: inline constexpr auto get_w() const noexcept -> f32 { return m_size.w(); }
+        public: inline constexpr auto get_h() const noexcept -> f32 { return m_size.h(); }
+        public: inline constexpr auto get_x() const noexcept -> f32 { return m_pos.x(); }
+        public: inline constexpr auto get_y() const noexcept -> f32 { return m_pos.y(); }
+        public: inline constexpr auto get_children() const noexcept -> const dynarr<element>& { return m_elements; }
+        public: inline constexpr auto get_curchild() const noexcept -> const element& { return m_elements.back(); }
         public: inline constexpr auto get_tex() const noexcept -> const texture::variant& { return m_texture; }
         public: inline constexpr auto get_align() const noexcept -> u8 { return m_align; }
         public: inline constexpr auto get_pad() const noexcept -> f32 { return m_padding; }

@@ -98,7 +98,7 @@ inline constexpr auto ulx::context::update_texture(ulx::size& siz, const element
                     idx = it->second;
                 else {
                     element::texture::text vecarg = arg;
-                    auto data = fgg::layout_char(vecarg.get<0>(), vecarg.get<1>());
+                    auto data = fgg::shape(vecarg.get<0>(), vecarg.get<1>());
                     auto pm = pixmap(data.get<0>(), data.get<1>(), data.get<2>());
                     idx = ats::push_pixmap(m_texpms, m_atlas_i,
                         m_atlas_x, m_atlas_y, m_atlas_h, pm);
@@ -1423,7 +1423,7 @@ inline constexpr auto ulx::context::create_swapchain() noexcept -> void {
     swapchain_ci.BufferUsage        = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     swapchain_ci.BufferCount        = 2;
     swapchain_ci.SwapEffect         = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-    swapchain_ci.Scaling            = DXGI_SCALING_STRETCH;
+    swapchain_ci.Scaling            = DXGI_SCALING_NONE;
     swapchain_ci.AlphaMode          = DXGI_ALPHA_MODE_UNSPECIFIED;
     swapchain_ci.Flags              = 0;
     dxptr<IDXGISwapChain1> swapchain1 = nullptr;

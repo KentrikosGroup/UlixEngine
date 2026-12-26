@@ -28,7 +28,7 @@ namespace ulx {
             m_rduration = duration;
             return *this;
         }
-        
+
         public: template<typename t_color>
             requires expect<t_color, color>
         inline constexpr auto hovered(t_color&& color, u64 duration = 150) noexcept -> gradbtn& {
@@ -36,7 +36,7 @@ namespace ulx {
             m_hduration = duration;
             return *this;
         }
-        
+
         public: template<typename t_color>
             requires expect<t_color, color>
         inline constexpr auto pressed(t_color&& color, u64 duration = 75) noexcept -> gradbtn& {
@@ -51,7 +51,7 @@ namespace ulx {
             m_event = std::forward<t_event>(event);
             return *this;
         }
-            
+
         public: inline constexpr auto usefor(element& elem) noexcept -> void {
             elem.pressed([this] ulx_lambda_pressed {
                     slf.back(m_grad_back.to(m_pcolor, m_pduration));
