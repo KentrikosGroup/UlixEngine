@@ -1,6 +1,6 @@
 #pragma once
 #include <ulix/font.hpp>
-#include <ulix/__inside_impl/font_glyph_getter.hpp>
+#include <ulix/__inside_impl/font_glyph_manage.hpp>
 
 namespace ulx {
     class fontmetrics {
@@ -16,7 +16,7 @@ namespace ulx {
 
     inline static constexpr auto metricsof(const font& font) noexcept -> fontmetrics {
         auto metrics = fgg::compute_metrics(font);
-        return fontmetrics(metrics.get<0>(), metrics.get<1>(), metrics.get<2>());
+        return fontmetrics(physical(metrics.get<0>()), physical(metrics.get<1>()), physical(metrics.get<2>()));
     }
     
     inline static constexpr auto widthof(const str& txt, const font& font) noexcept -> f32 {
@@ -25,7 +25,7 @@ namespace ulx {
             u64 start = i;
             fgg::decode_utf8(txt, i);
             u8char glyph_str = txt.substr(start, i - start).c_str();
-            totalw += logical(fgg::widthof(glyph_str, font));
+            totalw += ulx::logical(fgg::widthof(glyph_str, font));
         }
         return totalw;
     }

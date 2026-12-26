@@ -1,7 +1,7 @@
 #pragma once
 #include <ulix/fontmetrics.hpp>
 #include <ulix/element.hpp>
-#include <ulix/__inside_impl/font_glyph_getter.hpp>
+#include <ulix/__inside_impl/font_glyph_manage.hpp>
 
 namespace ulx {
     class label final: public element {

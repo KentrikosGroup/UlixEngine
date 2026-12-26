@@ -9,7 +9,6 @@
 #include <ulix/stackstr.hpp>
 #include <ulix/types.hpp>
 #include <ulix/svg.hpp>
-#include <ulix/__inside_impl/font_glyph_getter.hpp>
 #include <ulix/__inside_impl/pixmap_decodes.hpp>
 #include <ulix/__inside_impl/svg_decodes.hpp>
 #include <ulix/__required_libraries/fpng/fpng.hpp>
@@ -37,14 +36,6 @@ namespace ulx {
             m_pixels = generated.get<0>();
             m_width = generated.get<1>();
             m_height = generated.get<2>();
-            m_size = m_pixels.len();
-        }
-
-        public: inline explicit constexpr pixmap(const u8char& c, const font& font = {}) noexcept {
-            auto layouted = fgg::layout_char(c, font);
-            m_pixels = layouted.get<0>();
-            m_width = layouted.get<1>();
-            m_height = layouted.get<2>();
             m_size = m_pixels.len();
         }
 

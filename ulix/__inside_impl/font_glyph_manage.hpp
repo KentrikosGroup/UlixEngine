@@ -125,18 +125,18 @@ namespace ulx::fgg {
         FT_GlyphSlot slot = entry.ftface->glyph;
         FT_Bitmap& bm = slot->bitmap;
 
-        f32 asc  = f32(entry.ftface->size->metrics.ascender)  / 64.0f;
-        f32 desc = f32(-entry.ftface->size->metrics.descender) / 64.0f;
+        f32 asc  = entry.ftface->size->metrics.ascender  / 64.0f;
+        f32 desc = -entry.ftface->size->metrics.descender / 64.0f;
         f32 box_h = asc + desc;
 
-        f32 x_off_px = f32(shape.x_off) / 64.0f;
-        f32 advance  = f32(shape.x_adv) / 64.0f;
-        f32 bmp_left = f32(slot->bitmap_left) + x_off_px;
-        f32 glyph_y  = asc - f32(slot->bitmap_top);
+        f32 x_off_px = shape.x_off / 64.0f;
+        f32 advance  = shape.x_adv / 64.0f;
+        f32 bmp_left = slot->bitmap_left + x_off_px;
+        f32 glyph_y  = asc - slot->bitmap_top;
 
         u32 pix_w = bm.width / 3;
-        u32 box_w = u32(std::ceil(std::max(advance, bmp_left + f32(pix_w))));
-        u32 box_hu = u32(std::ceil(box_h));
+        u32 box_w = std::ceil(std::max(advance, bmp_left + f32(pix_w)));
+        u32 box_hu = std::ceil(box_h);
 
         dynarr<u8> pixels(u64(box_w) * box_hu * 4, 0);
         i32 bx0 = i32(std::floor(bmp_left));
@@ -169,8 +169,8 @@ namespace ulx::fgg {
         f32 size = font.get_size();
         FT_Face face = load_face(font.make(physical(size)));
         if (!face) return { size/2.0f, size/2.0f, size };
-        f32 asc  = f32(face->size->metrics.ascender)   / 128.0f;
-        f32 desc = f32(-face->size->metrics.descender) / 128.0f;
+        f32 asc  = f32(face->size->metrics.ascender)   / 64.0f;
+        f32 desc = f32(-face->size->metrics.descender) / 64.0f;
         return { asc, desc, asc + desc };
     }
 

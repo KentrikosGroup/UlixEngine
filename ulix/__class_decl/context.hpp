@@ -13,6 +13,7 @@
 #include <ulix/__inside_impl/vulkan_shader_data_classes.hpp>
 #include <ulix/__inside_impl/atlas_texture_merger.hpp>
 #include <ulix/__inside_impl/texture_image_manager.hpp>
+#include <ulix/__inside_impl/font_glyph_manage.hpp>
 
 #include <dcomp.h>
 #include <d3d11.h>
@@ -42,7 +43,7 @@ namespace ulx {
                 m_atlas_y = 0,
                 m_atlas_h = 0;
 
-            constexpr auto clear_released_images() noexcept -> void;
+            constexpr auto clear_imgs() noexcept -> void;
 
         // render callback & vulkan datas & scene datas
         public: using rendercallback = renderinfo::render_callback;
@@ -51,7 +52,7 @@ namespace ulx {
 
             dynarr<vks::vertex>       m_vertices;
             dynarr<u32>               m_indices;
-            vks::pushconstant      m_pushconstant;
+            vks::pushconstant         m_pushconst;
 
             scene m_scene;
             color m_back_color;
@@ -59,28 +60,28 @@ namespace ulx {
 
             bool m_first = true;
         private:
-            constexpr auto update_push_constant() noexcept -> void;
-            constexpr auto update_scene_objects() noexcept -> void;
+            constexpr auto update_pc() noexcept -> void;
+            constexpr auto update_scene() noexcept -> void;
 
-            constexpr auto push_elements(
+            constexpr auto push_elems(
                 dynarr<element>& elements, u32& render_index,
                 const size& parent_size, const point& parent_pos,
                 box parent_layout, f32 parent_padding,
                 f32& x_offset, f32& y_offset, u8 align,
                 POINT& cursor_pt, HWND pt_hwnd,
                 int left_mouse_state) noexcept -> void;
-            constexpr auto push_element(
+            constexpr auto push_elem(
                 const element& elem,
                 const size& siz, const point& pos,
                 u32& render_index, u32 texture_index,
                 ats::uv& uv, u8 elemtype) noexcept -> void;
-            constexpr auto compute_layout(
+            constexpr auto layout_elem(
                 size& siz, point& pos,
                 const size& parent_size, const point& parent_pos,
                 box parent_layout,
                 f32& x_offset, f32& y_offset,
                 f32 padding, u8 align) noexcept -> void;
-            constexpr auto event_valid(
+            constexpr auto isvalid(
                 const element::event::pressed& pressed_event,
                 const element::event::released& released_event,
                 const element::event::hovered& hovered_event) noexcept -> bool;
@@ -98,17 +99,15 @@ namespace ulx {
                  m_shared_height = 0;
             size m_mainwin_minsize,
                  m_mainwin_maxsize;
-            std::atomic<bool> m_maxtag = false,
-                 m_mintag = false,
-                 m_restoretag = false;
-            HANDLE m_render_thread = nullptr;
-            SRWLOCK m_data_lock;
-            bool m_exittag = false;
+            std::atomic<bool> 
+                m_maxv = false,
+                 m_minv = false,
+                 m_restorev = false;
+            std::thread m_rthread;
+            std::mutex m_datamtx;
+            std::atomic<bool> m_exittag = false;
 
-            constexpr auto create_window(const wininfo& window_info, const appinfo& app_info) noexcept -> void;
-            constexpr auto get_max_screen_resolution() noexcept -> void;
-            static DWORD WINAPI render_thread_proc(LPVOID param);
-            constexpr auto render_loop() noexcept -> void;
+            constexpr auto create_mainwin(const wininfo& window_info, const appinfo& app_info) noexcept -> void;
 
         // window interfaces
         public:
@@ -137,46 +136,44 @@ namespace ulx {
 
         // vulkan objects & application states
         private:
-            VkInstance                 m_vulkan_instance;
-            VkDebugUtilsMessengerEXT   m_debug_messenger = VK_NULL_HANDLE;
-            VkPhysicalDevice           m_physical_device = VK_NULL_HANDLE;
+            VkInstance                 m_vkins;
+            VkDebugUtilsMessengerEXT   m_debugmsgr = VK_NULL_HANDLE;
+            VkPhysicalDevice           m_pdevice = VK_NULL_HANDLE;
             VkDevice                   m_device;
-            VkSurfaceKHR               m_window_surface;
-            VkRenderPass               m_render_pass;
-            VkPipelineLayout           m_pipeline_layout;
-            VkPipeline                 m_graphics_pipeline;
-            VkCommandPool              m_command_pool;
-            VkDescriptorSetLayout      m_descriptor_set_layout;
-            VkSampler                  m_texture_sampler;
-            VkDeviceSize               m_vertex_size = 0,
-                                       m_index_size = 0,
-                                       m_texsize = 0;
-            VkDescriptorPool           m_descriptor_pool;
+            VkSurfaceKHR               m_surface;
+            VkRenderPass               m_renderpass;
+            VkPipelineLayout           m_pipelayout;
+            VkPipeline                 m_pipe;
+            VkCommandPool              m_cmdpool;
+            VkDescriptorSetLayout      m_descset_layout;
+            VkSampler                  m_texsampler;
+            VkDeviceSize               m_vbuf_size = 0,
+                                       m_ibuf_size = 0,
+                                       m_tbuf_size = 0;
+            VkDescriptorPool           m_descpool;
             VkDeviceMemory             m_sharedmem      = VK_NULL_HANDLE;
             VkFramebuffer              m_sharedfb = VK_NULL_HANDLE;
-            HANDLE                     m_sharedhandle      = nullptr;
+            HANDLE                     m_sharedh      = nullptr;
 
 
-            vkc::buffer                m_texbuf,
-                                       m_vertex_buffer,
-                                       m_index_buffer;
-            vkc::physical_device_info  m_physical_device_infos;
+            vkc::buffer                m_tbuf, m_vbuf, m_ibuf;
+            vkc::physical_device_info  m_pdevice_info;
             vkc::device_queues         m_queues;
             vkc::image                 m_sharedimg;
 
 
-            dynarr<pixmap>                m_tex_pixmaps;
-            dynarr<VkDescriptorSet>       m_descriptor_sets;
-            dynarr<vkc::texture>          m_textures;
-            dynarr<VkCommandBuffer>       m_command_buffers;
-            dynarr<VkFence>               m_in_flight_fences;
+            dynarr<pixmap>                m_texpms;
+            dynarr<VkDescriptorSet>       m_descsets;
+            dynarr<vkc::texture>          m_texs;
+            dynarr<VkCommandBuffer>       m_cmdbufs;
+            dynarr<VkFence>               m_fences;
             dynarr<VkDescriptorImageInfo> m_descimage_infos;
-            dynarr<VkWriteDescriptorSet>  m_descset_writes;
+            dynarr<VkWriteDescriptorSet>  m_descset_wrts;
 
-            path                       m_cache_path;
+            path                       m_cache;
             stackstr<>                 m_appid;
-            bool                       m_texture_pushtag = true;
-            u32                        m_current_frame = 0, m_caption = false;
+            bool                       m_texpushv = true;
+            u32                        m_cframe = 0, m_caption = false;
 
             constexpr auto create_vulkan_objects(const appinfo& application_info, const renderinfo& render_info) noexcept -> void;
             constexpr auto destroy_vulkan_objects() noexcept -> void;
@@ -209,12 +206,12 @@ namespace ulx {
             constexpr auto update_textures() noexcept -> void;
             constexpr auto create_textures() noexcept -> VkDeviceSize;
             constexpr auto update_texture(ulx::size& siz, const element& object, u32& texture_index, u8& elemtype) noexcept -> ats::uv;
-            constexpr auto create_shared_image() noexcept -> void;
+            constexpr auto create_sharedimg() noexcept -> void;
             constexpr auto allocate_shared_image_memory() noexcept -> void;
             constexpr auto create_shared_image_view() noexcept -> void;
             constexpr auto create_shared_framebuffer() noexcept -> void;
             constexpr auto update_descsets() noexcept -> void;
-
+            constexpr auto create_rthread() noexcept -> void;
 
         // DXGI objects
         private:

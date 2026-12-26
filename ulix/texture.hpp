@@ -1,6 +1,6 @@
 #pragma once
 #include <ulix/element.hpp>
-#include <ulix/__inside_impl/font_glyph_getter.hpp>
+#include <ulix/__inside_impl/font_glyph_manage.hpp>
 #include <utility>
 
 namespace ulx {
